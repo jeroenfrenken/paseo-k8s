@@ -10,11 +10,13 @@ import {
   getToolingStatus,
   inspectKubeconfig,
   launchAgent,
+  listActionTargets,
   listAgentTargets,
   listNamespaces,
   pointAtConfigFile,
   resetConfigPointer,
   runCommand,
+  runCustomAction,
   runFluxAction,
   saveConfig,
   searchClusterAttachments,
@@ -25,6 +27,7 @@ import { expandHome, summarizeKubeconfig } from "./server/kubeconfig";
 import { runShellCommand, toolingReport, toolingStatus } from "./server/exec";
 import { buildFluxSnapshot, fluxAction } from "./server/flux";
 import { searchAttachments } from "./server/attach";
+import { listTargets, runAction } from "./server/actions";
 import {
   launchAgent as launchAgentImpl,
   listAgentTargets as listAgentTargetsImpl,
@@ -119,6 +122,10 @@ export default function contribute(server: PluginServerContext) {
   );
 
   server.handle(runFluxAction, (input) => fluxAction(input));
+
+  server.handle(listActionTargets, (input) => listTargets(input));
+
+  server.handle(runCustomAction, (input) => runAction(input));
 
   server.handle(searchClusterAttachments, ({ query }) => searchAttachments(query ?? ""));
 

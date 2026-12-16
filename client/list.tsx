@@ -19,7 +19,8 @@ export type ResourceKind =
   | "daemonsets"
   | "nodes"
   | "events"
-  | "flux";
+  | "flux"
+  | "actions";
 
 export const RESOURCE_LABELS: Record<ResourceKind, string> = {
   overview: "Overview",
@@ -30,6 +31,7 @@ export const RESOURCE_LABELS: Record<ResourceKind, string> = {
   nodes: "Nodes",
   events: "Events",
   flux: "Flux",
+  actions: "Actions",
 };
 
 export const RESOURCE_GLYPHS: Record<ResourceKind, string> = {
@@ -41,6 +43,7 @@ export const RESOURCE_GLYPHS: Record<ResourceKind, string> = {
   nodes: "◈",
   events: "!",
   flux: "⟳",
+  actions: "▶",
 };
 
 /** A row is whatever the tab lists; `selectionKey` is what the drawer keys on. */

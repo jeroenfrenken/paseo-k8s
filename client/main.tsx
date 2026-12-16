@@ -42,6 +42,7 @@ import { SettingsScreen } from "./settings";
 import { FirstRunScreen, TabChooser } from "./chooser";
 import { FluxPane } from "./flux";
 import { ownerQuery } from "./owner";
+import { ActionsPane } from "./actions";
 
 const REFRESH_INTERVAL_MS = 20_000;
 const DRAWER_WIDTH = 340;
@@ -316,6 +317,19 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
     if (activeTab.kind === "flux") {
       return <FluxPane environmentId={environmentId} overview={overview} tokens={tokens} compact={compact} />;
     }
+    if (activeTab.kind === "actions") {
+      return (
+        <ActionsPane
+          actions={config?.settings.actions ?? []}
+          environmentId={environmentId}
+          namespace={namespace}
+          production={environment?.isProduction ?? false}
+          configPath={config?.configPath ?? "clusters.json"}
+          tokens={tokens}
+          compact={compact}
+        />
+      );
+    }
     return (
       <View style={{ flex: 1 }}>
         <View style={{ paddingHorizontal: 10, paddingTop: 10, paddingBottom: 6 }}>
@@ -337,7 +351,7 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
         />
       </View>
     );
-  }, [config, configured, environmentLabel, error, overview, activeTab, query, selectedKey, tokens, compact, environmentId]);
+  }, [config, configured, environmentLabel, error, overview, activeTab, query, selectedKey, tokens, compact, environmentId, namespace, environment]);
 
   if (config && !anyConfigured && mode === "browse") {
     return (

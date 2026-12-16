@@ -10,7 +10,7 @@ import { formatNodeContext } from "./node-context";
  * the shape here restores some discipline and documents exactly what we depend on.
  */
 export interface AgentCreateOptions {
-  config: { provider: string };
+  config: { provider: string; modeId?: string };
   title?: string;
   prompt?: string;
   labels?: Record<string, string>;
@@ -82,7 +82,21 @@ interface ProviderLike {
   status?: string;
   error?: string;
   models?: ModelLike[];
+  modes?: { id?: string }[];
 }
+
+/**
+ * Permission mode that approves routine work without prompting, per provider.
+ * Neither skips permissions outright: Claude's `auto` runs prompts past a
+ * classifier, Codex's `auto-review` routes eligible approvals through a
+ * reviewer subagent. The blanket-skip modes are deliberately not used.
+ */
+const AUTO_MODE_BY_PROVIDER: Record<string, string> = {
+  claude: "auto",
+  codex: "auto-review",
+  cursor: "agent",
+  opencode: "build",
+};
 
 interface ModelLike {
   id?: string;
@@ -96,6 +110,8 @@ export interface ProviderTarget {
   id: string;
   label: string;
   models: { id: string; label: string; description: string | null; isDefault: boolean }[];
+  /** Mode that avoids per-tool approval prompts, when the provider has one. */
+  autoModeId: string | null;
 }
 
 interface ProjectLike {
@@ -156,6 +172,7 @@ const FALLBACK_PROVIDER: ProviderTarget = {
   id: "claude",
   label: "Claude",
   models: [{ id: "claude-opus-5", label: "Opus 5", description: null, isDefault: true }],
+  autoModeId: "auto",
 };
 
 /** Compact description of an unknown payload, for diagnosing shape mismatches. */
@@ -251,7 +268,11 @@ async function loadProviders(paseo: PaseoAgentSlice, errors: string[]): Promise<
           console.log(`[k8s] providers.listModels(${id}) threw: ${(error as Error).message}`);
         }
       }
-      return { id, label: entry.label ?? providerLabel(id), models };
+      // Only offer the auto mode if the provider actually reports it.
+      const preferred = AUTO_MODE_BY_PROVIDER[id];
+      const available = (entry.modes ?? []).map((mode) => mode.id).filter((mode): mode is string => !!mode);
+      const autoModeId = preferred && (available.length === 0 || available.includes(preferred)) ? preferred : null;
+      return { id, label: entry.label ?? providerLabel(id), models, autoModeId };
     }),
   );
 
@@ -347,6 +368,7 @@ export async function launchAgent(
     projectId: string;
     isolation: "worktree" | "directory";
     provider: string;
+    modeId?: string | null;
     instruction: string;
   },
 ) {
@@ -397,7 +419,12 @@ export async function launchAgent(
 
   try {
     const created = await workspace.agents.create({
-      config: { provider: input.provider },
+      config: {
+        provider: input.provider,
+        // Start in the provider's auto-approval mode, so an investigation does
+        // not stall on a permission prompt nobody is watching for.
+        ...(input.modeId ? { modeId: input.modeId } : {}),
+      },
       title,
       prompt,
       labels: {
