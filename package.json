@@ -1,7 +1,7 @@
 {
   "name": "paseo-k8s",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Kubernetes workloads, logs, GitOps and a kubectl command bar, as a Paseo plugin",
   "license": "MIT",
   "files": [
