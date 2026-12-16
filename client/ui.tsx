@@ -2,6 +2,15 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, Text, TextInput, View, type ViewStyle } from "react-native";
 import { STATUS, withAlpha, type Tokens } from "./theme";
 
+/** Small hover state helper; React Native Web fires these on pointer devices. */
+export function useHover() {
+  const [hovered, setHovered] = useState(false);
+  return [
+    hovered,
+    { onHoverIn: () => setHovered(true), onHoverOut: () => setHovered(false) },
+  ] as const;
+}
+
 export function Card({ tokens, style, children }: { tokens: Tokens; style?: ViewStyle; children: ReactNode }) {
   return (
     <View
@@ -10,9 +19,9 @@ export function Card({ tokens, style, children }: { tokens: Tokens; style?: View
           backgroundColor: tokens.raised,
           borderColor: tokens.border,
           borderWidth: 1,
-          borderRadius: 10,
-          padding: 14,
-          gap: 10,
+          borderRadius: 12,
+          padding: 16,
+          gap: 12,
         },
         style,
       ]}
@@ -36,19 +45,31 @@ export function Chip({
   tone?: string;
 }) {
   const active = tone ?? tokens.accent;
+  const [hovered, hoverProps] = useHover();
   return (
     <Pressable
       onPress={onPress}
-      style={{
+      {...hoverProps}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: 999,
         borderWidth: 1,
+        cursor: "pointer",
+        opacity: pressed ? 0.75 : 1,
         borderColor: selected ? active : tokens.border,
-        backgroundColor: selected ? active : "transparent",
-      }}
+        backgroundColor: selected ? active : hovered ? tokens.rowHover : "transparent",
+      })}
     >
-      <Text style={{ color: selected ? tokens.accentInk : tokens.muted, fontSize: 12 }} numberOfLines={1}>
+      <Text
+        style={{
+          color: selected ? tokens.accentInk : hovered ? tokens.ink : tokens.muted,
+          fontSize: 12,
+          fontWeight: selected ? "600" : "400",
+        }}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </Pressable>
@@ -61,70 +82,104 @@ export function Button({
   onPress,
   tone = "default",
   disabled = false,
+  style,
 }: {
   label: string;
   tokens: Tokens;
   onPress: () => void;
   tone?: "default" | "primary" | "danger";
   disabled?: boolean;
+  style?: ViewStyle;
 }) {
+  const [hovered, hoverProps] = useHover();
   const fill = tone === "primary" ? tokens.accent : tone === "danger" ? STATUS.critical : "transparent";
   const filled = tone !== "default";
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      style={{
-        paddingHorizontal: 11,
-        paddingVertical: 6,
-        borderRadius: 8,
-        borderWidth: 1,
-        opacity: disabled ? 0.45 : 1,
-        borderColor: filled ? fill : tokens.border,
-        backgroundColor: fill,
-      }}
+      {...hoverProps}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        {
+          paddingHorizontal: 12,
+          paddingVertical: 7,
+          minHeight: 30,
+          borderRadius: 8,
+          borderWidth: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
+          cursor: disabled ? "auto" : "pointer",
+          borderColor: filled ? fill : hovered ? withAlpha(tokens.ink, 0.22) : tokens.border,
+          backgroundColor: filled ? fill : hovered ? tokens.rowHover : "transparent",
+        },
+        style,
+      ]}
     >
-      <Text style={{ color: filled ? tokens.accentInk : tokens.ink, fontSize: 12, fontWeight: "600" }}>
+      <Text
+        style={{
+          color: filled ? (tone === "danger" ? "#ffffff" : tokens.accentInk) : tokens.ink,
+          fontSize: 12,
+          fontWeight: "600",
+        }}
+      >
         {label}
       </Text>
     </Pressable>
   );
 }
 
-/** Small square button for row-level and header-level actions. */
+/** Compact icon or icon-and-label action for toolbars and rows. */
 export function IconButton({
   glyph,
   label,
+  accessibilityLabel,
   tokens,
   onPress,
   active = false,
 }: {
   glyph: string;
   label?: string;
+  accessibilityLabel?: string;
   tokens: Tokens;
   onPress: () => void;
   active?: boolean;
 }) {
+  const [hovered, hoverProps] = useHover();
+  const color = active ? tokens.accent : hovered ? tokens.ink : tokens.muted;
   return (
     <Pressable
       onPress={onPress}
-      hitSlop={6}
-      accessibilityLabel={label}
-      style={{
-        paddingHorizontal: label ? 8 : 6,
-        paddingVertical: 4,
-        borderRadius: 6,
+      {...hoverProps}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      style={({ pressed }) => ({
+        minHeight: 28,
+        minWidth: 28,
+        paddingHorizontal: label ? 10 : 7,
+        paddingVertical: 5,
+        borderRadius: 7,
         borderWidth: 1,
         flexDirection: "row",
         alignItems: "center",
-        gap: 4,
-        borderColor: active ? tokens.accent : tokens.border,
-        backgroundColor: active ? tokens.accent : "transparent",
-      }}
+        justifyContent: "center",
+        gap: 5,
+        cursor: "pointer",
+        opacity: pressed ? 0.75 : 1,
+        borderColor: active ? withAlpha(tokens.accent, 0.45) : tokens.border,
+        backgroundColor: active
+          ? withAlpha(tokens.accent, 0.14)
+          : hovered
+            ? tokens.rowHover
+            : "transparent",
+      })}
     >
-      <Text style={{ color: active ? tokens.accentInk : tokens.muted, fontSize: 11 }}>{glyph}</Text>
+      <Text style={{ color, fontSize: 12, lineHeight: 15 }}>{glyph}</Text>
       {label ? (
-        <Text style={{ color: active ? tokens.accentInk : tokens.muted, fontSize: 11 }}>{label}</Text>
+        <Text style={{ color, fontSize: 12, fontWeight: active ? "600" : "500", lineHeight: 15 }}>
+          {label}
+        </Text>
       ) : null}
     </Pressable>
   );
@@ -143,110 +198,46 @@ export function SearchField({
   tokens: Tokens;
   style?: ViewStyle;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <View
       style={[
         {
           flexDirection: "row",
           alignItems: "center",
-          gap: 6,
-          paddingHorizontal: 9,
+          gap: 7,
+          paddingHorizontal: 10,
           borderRadius: 8,
           borderWidth: 1,
-          borderColor: tokens.border,
-          backgroundColor: tokens.row,
+          borderColor: focused ? withAlpha(tokens.accent, 0.6) : tokens.border,
+          backgroundColor: focused ? tokens.surface : tokens.raised,
         },
         style,
       ]}
     >
-      <Text style={{ color: tokens.muted, fontSize: 12 }}>⌕</Text>
+      <Text style={{ color: focused ? tokens.accent : tokens.muted, fontSize: 13, lineHeight: 16 }}>⌕</Text>
       <TextInput
         value={value}
         onChangeText={onChange}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         placeholder={placeholder}
         placeholderTextColor={tokens.muted}
         autoCapitalize="none"
         autoCorrect={false}
-        style={{ flex: 1, paddingVertical: 6, color: tokens.ink, fontSize: 12 }}
+        style={{ flex: 1, paddingVertical: 7, color: tokens.ink, fontSize: 12 }}
       />
       {value !== "" ? (
-        <Pressable onPress={() => onChange("")} hitSlop={8}>
-          <Text style={{ color: tokens.muted, fontSize: 13 }}>×</Text>
+        <Pressable
+          onPress={() => onChange("")}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
+          style={{ paddingHorizontal: 2, cursor: "pointer" }}
+        >
+          <Text style={{ color: tokens.muted, fontSize: 15, lineHeight: 16 }}>×</Text>
         </Pressable>
       ) : null}
-    </View>
-  );
-}
-
-export interface TabDescriptor {
-  id: string;
-  title: string;
-  glyph?: string;
-  closable?: boolean;
-}
-
-export function TabStrip({
-  tabs,
-  activeId,
-  tokens,
-  onSelect,
-  onClose,
-  trailing,
-}: {
-  tabs: TabDescriptor[];
-  activeId: string | null;
-  tokens: Tokens;
-  onSelect: (id: string) => void;
-  onClose?: (id: string) => void;
-  trailing?: ReactNode;
-}) {
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
-        borderBottomWidth: 1,
-        borderBottomColor: tokens.border,
-      }}
-    >
-      {tabs.map((tab) => {
-        const active = tab.id === activeId;
-        return (
-          <Pressable
-            key={tab.id}
-            onPress={() => onSelect(tab.id)}
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              paddingHorizontal: 10,
-              paddingVertical: 7,
-              borderTopLeftRadius: 7,
-              borderTopRightRadius: 7,
-              backgroundColor: active ? tokens.raised : "transparent",
-              borderBottomWidth: 2,
-              borderBottomColor: active ? tokens.accent : "transparent",
-            }}
-          >
-            {tab.glyph ? (
-              <Text style={{ color: active ? tokens.ink : tokens.muted, fontSize: 11 }}>{tab.glyph}</Text>
-            ) : null}
-            <Text
-              style={{ color: active ? tokens.ink : tokens.muted, fontSize: 12, fontWeight: active ? "600" : "400" }}
-              numberOfLines={1}
-            >
-              {tab.title}
-            </Text>
-            {tab.closable && onClose ? (
-              <Pressable onPress={() => onClose(tab.id)} hitSlop={8}>
-                <Text style={{ color: tokens.muted, fontSize: 13 }}>×</Text>
-              </Pressable>
-            ) : null}
-          </Pressable>
-        );
-      })}
-      {trailing}
     </View>
   );
 }
@@ -255,12 +246,12 @@ export function TabStrip({
 export function Meter({ ratio, color, height = 6 }: { ratio: number; color: string; height?: number }) {
   const clamped = Math.max(0, Math.min(1, Number.isFinite(ratio) ? ratio : 0));
   return (
-    <View style={{ height, borderRadius: 4, backgroundColor: withAlpha(color, 0.18), overflow: "hidden" }}>
+    <View style={{ height, borderRadius: 999, backgroundColor: withAlpha(color, 0.18), overflow: "hidden" }}>
       <View
         style={{
           width: `${clamped * 100}%`,
           height: "100%",
-          borderRadius: 4,
+          borderRadius: 999,
           backgroundColor: clamped === 0 ? "transparent" : color,
         }}
       />
@@ -287,21 +278,34 @@ export function StatTile({
     <View
       style={{
         flexGrow: 1,
-        flexBasis: compact ? 78 : 104,
-        borderRadius: 9,
+        flexBasis: compact ? 48 : 108,
+        minWidth: compact ? 48 : 108,
+        borderRadius: 10,
         borderWidth: 1,
         borderColor: tokens.border,
-        paddingHorizontal: 10,
-        paddingVertical: 8,
-        gap: 1,
+        backgroundColor: tokens.raised,
+        paddingHorizontal: compact ? 7 : 11,
+        paddingVertical: compact ? 8 : 9,
+        gap: 2,
       }}
     >
-      <Text style={{ color: tokens.muted, fontSize: 10 }} numberOfLines={1}>
+      <Text style={{ color: tokens.muted, fontSize: 11 }} numberOfLines={1}>
         {label}
       </Text>
-      <Text style={{ color: tone ?? tokens.ink, fontSize: compact ? 17 : 20, fontWeight: "600" }}>{value}</Text>
+      <Text
+        style={{
+          color: tone ?? tokens.ink,
+          fontSize: compact ? 14 : 21,
+          fontWeight: "600",
+          letterSpacing: -0.2,
+          fontVariant: ["tabular-nums"],
+        }}
+        numberOfLines={1}
+      >
+        {value}
+      </Text>
       {note ? (
-        <Text style={{ color: tokens.muted, fontSize: 10 }} numberOfLines={1}>
+        <Text style={{ color: tokens.muted, fontSize: 11 }} numberOfLines={1}>
           {note}
         </Text>
       ) : null}
@@ -309,41 +313,59 @@ export function StatTile({
   );
 }
 
+export type BannerTone = "critical" | "warning" | "success" | "info";
+
 export function Banner({
   tone,
   title,
   lines,
   tokens,
+  onDismiss,
 }: {
-  tone: "critical" | "warning";
+  tone: BannerTone;
   title: string;
   lines: string[];
   tokens: Tokens;
+  onDismiss?: () => void;
 }) {
-  const color = tone === "critical" ? STATUS.critical : STATUS.warning;
+  const color =
+    tone === "critical"
+      ? STATUS.critical
+      : tone === "warning"
+        ? STATUS.warning
+        : tone === "success"
+          ? STATUS.good
+          : tokens.accent;
+  const glyph = tone === "critical" ? "■" : tone === "warning" ? "▲" : "●";
   return (
     <View
       style={{
         borderWidth: 1,
-        borderColor: withAlpha(color, 0.5),
+        borderColor: withAlpha(color, 0.4),
         backgroundColor: withAlpha(color, 0.08),
-        borderRadius: 9,
-        padding: 10,
+        borderRadius: 10,
+        padding: 12,
         gap: 4,
       }}
     >
-      <Text style={{ color, fontSize: 12, fontWeight: "600" }}>
-        {tone === "critical" ? "■" : "▲"} {title}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+        <Text style={{ color, fontSize: 12, fontWeight: "600", flex: 1 }}>
+          {glyph} {title}
+        </Text>
+        {onDismiss ? (
+          <Pressable onPress={onDismiss} hitSlop={8} accessibilityRole="button" accessibilityLabel="Dismiss">
+            <Text style={{ color: tokens.muted, fontSize: 14, lineHeight: 15 }}>×</Text>
+          </Pressable>
+        ) : null}
+      </View>
       {lines.map((line) => (
-        <Text key={line} style={{ color: tokens.muted, fontSize: 11 }}>
+        <Text key={line} style={{ color: tokens.muted, fontSize: 12, lineHeight: 17 }}>
           {line}
         </Text>
       ))}
     </View>
   );
 }
-
 
 export interface DropdownOption {
   value: string;
@@ -381,6 +403,7 @@ export function Dropdown({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [hovered, hoverProps] = useHover();
 
   const selected = options.find((option) => option.value === value) ?? null;
   const filtered = useMemo(() => {
@@ -396,25 +419,33 @@ export function Dropdown({
           setQuery("");
           setOpen(true);
         }}
-        style={{
+        {...hoverProps}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}: ${selected?.label ?? placeholder}`}
+        style={({ pressed }) => ({
           flexDirection: "row",
           alignItems: "center",
           gap: 7,
           minWidth,
-          paddingHorizontal: 10,
+          minHeight: emphasis ? 34 : 30,
+          paddingHorizontal: 11,
           paddingVertical: emphasis ? 7 : 5,
           borderRadius: 8,
           borderWidth: 1,
-          borderColor: tokens.border,
-          backgroundColor: tokens.raised,
-        }}
+          opacity: pressed ? 0.75 : 1,
+          cursor: "pointer",
+          borderColor: hovered ? withAlpha(tokens.ink, 0.22) : tokens.border,
+          backgroundColor: hovered ? tokens.rowHover : tokens.raised,
+        })}
       >
-        {selected?.tone ? <Text style={{ color: selected.tone, fontSize: 9 }}>●</Text> : null}
+        {selected?.tone ? (
+          <Text style={{ color: selected.tone, fontSize: 10, lineHeight: 13 }}>●</Text>
+        ) : null}
         <Text
           style={{
             color: selected ? tokens.ink : tokens.muted,
             fontSize: emphasis ? 14 : 12,
-            fontWeight: emphasis ? "600" : "400",
+            fontWeight: emphasis ? "600" : "500",
             flex: 1,
           }}
           numberOfLines={1}
@@ -427,14 +458,14 @@ export function Dropdown({
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable
           onPress={() => setOpen(false)}
-          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.4)", alignItems: "center", justifyContent: "center", padding: 24 }}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.38)", alignItems: "center", justifyContent: "center", padding: 24 }}
         >
           <Pressable
             onPress={() => {}}
             style={{
               width: "100%",
-              maxWidth: 420,
-              maxHeight: "80%",
+              maxWidth: 440,
+              maxHeight: "78%",
               borderRadius: 12,
               borderWidth: 1,
               borderColor: tokens.border,
@@ -448,7 +479,7 @@ export function Dropdown({
                 <SearchField value={query} onChange={setQuery} placeholder="Filter…" tokens={tokens} />
               ) : null}
             </View>
-            <ScrollView style={{ maxHeight: 380 }}>
+            <ScrollView style={{ maxHeight: 360 }}>
               {filtered.length === 0 ? (
                 <Text style={{ color: tokens.muted, fontSize: 12, padding: 14 }}>Nothing matches.</Text>
               ) : (
@@ -461,22 +492,27 @@ export function Dropdown({
                         onSelect(option.value);
                         setOpen(false);
                       }}
-                      style={{
+                      accessibilityRole="button"
+                      style={({ pressed }) => ({
                         flexDirection: "row",
                         alignItems: "center",
-                        gap: 8,
+                        gap: 9,
                         paddingHorizontal: 12,
-                        paddingVertical: 9,
+                        paddingVertical: 10,
+                        cursor: "pointer",
+                        opacity: pressed ? 0.75 : 1,
                         backgroundColor: active ? tokens.rowSelected : "transparent",
-                      }}
+                      })}
                     >
-                      {option.tone ? <Text style={{ color: option.tone, fontSize: 9 }}>●</Text> : null}
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: tokens.ink, fontSize: 12 }} numberOfLines={1}>
+                      {option.tone ? (
+                        <Text style={{ color: option.tone, fontSize: 10, lineHeight: 13 }}>●</Text>
+                      ) : null}
+                      <View style={{ flex: 1, gap: 1 }}>
+                        <Text style={{ color: tokens.ink, fontSize: 12, fontWeight: active ? "600" : "400" }} numberOfLines={1}>
                           {option.label}
                         </Text>
                         {option.detail ? (
-                          <Text style={{ color: tokens.muted, fontSize: 10 }} numberOfLines={1}>
+                          <Text style={{ color: tokens.muted, fontSize: 11 }} numberOfLines={1}>
                             {option.detail}
                           </Text>
                         ) : null}
@@ -503,7 +539,7 @@ export function SectionLabel({ text, tokens, style }: { text: string; tokens: To
           color: tokens.muted,
           fontSize: 10,
           fontWeight: "700",
-          letterSpacing: 0.7,
+          letterSpacing: 0.8,
           textTransform: "uppercase",
         }}
       >
@@ -526,8 +562,10 @@ export function FieldRow({
 }) {
   return (
     <View style={{ gap: 5 }}>
-      <Text style={{ color: tokens.ink, fontSize: 12, fontWeight: "500" }}>{label}</Text>
-      {hint ? <Text style={{ color: tokens.muted, fontSize: 11 }}>{hint}</Text> : null}
+      <Text style={{ color: tokens.ink, fontSize: 12, fontWeight: "600" }}>{label}</Text>
+      {hint ? (
+        <Text style={{ color: tokens.muted, fontSize: 11, lineHeight: 15 }}>{hint}</Text>
+      ) : null}
       {children}
     </View>
   );
@@ -546,21 +584,25 @@ export function TextField({
   tokens: Tokens;
   mono?: boolean;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
     <TextInput
       value={value}
       onChangeText={onChange}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       placeholder={placeholder}
       placeholderTextColor={tokens.muted}
       autoCapitalize="none"
       autoCorrect={false}
       style={{
         borderWidth: 1,
-        borderColor: tokens.border,
+        borderColor: focused ? withAlpha(tokens.accent, 0.6) : tokens.border,
         borderRadius: 8,
         paddingHorizontal: 10,
-        paddingVertical: 7,
+        paddingVertical: 8,
         color: tokens.ink,
+        backgroundColor: focused ? tokens.surface : tokens.raised,
         fontSize: 12,
         ...(mono ? { fontFamily: tokens.mono } : {}),
       }}
@@ -582,23 +624,31 @@ export function Toggle({
   tokens: Tokens;
 }) {
   return (
-    <Pressable onPress={() => onChange(!value)} style={{ flexDirection: "row", alignItems: "flex-start", gap: 10 }}>
+    <Pressable
+      onPress={() => onChange(!value)}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      style={{ flexDirection: "row", alignItems: "flex-start", gap: 10, cursor: "pointer" }}
+    >
       <View
         style={{
           width: 34,
           height: 20,
           borderRadius: 10,
           padding: 2,
-          backgroundColor: value ? tokens.accent : withAlpha(tokens.ink, 0.15),
+          backgroundColor: value ? tokens.accent : withAlpha(tokens.ink, 0.16),
           justifyContent: "center",
           alignItems: value ? "flex-end" : "flex-start",
         }}
       >
-        <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: value ? tokens.accentInk : tokens.muted }} />
+        <View style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: value ? tokens.accentInk : tokens.surface }} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color: tokens.ink, fontSize: 12, fontWeight: "500" }}>{label}</Text>
-        {hint ? <Text style={{ color: tokens.muted, fontSize: 11 }}>{hint}</Text> : null}
+        {hint ? (
+          <Text style={{ color: tokens.muted, fontSize: 11, lineHeight: 15 }}>{hint}</Text>
+        ) : null}
       </View>
     </Pressable>
   );

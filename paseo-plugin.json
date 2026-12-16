@@ -1,6 +1,20 @@
 {
   "id": "k8s",
+  "name": "Paseo Kubernetes",
+  "description": "Kubernetes workloads, logs, GitOps, agents and a kubectl command bar in a Paseo screen",
+  "media": [
+    "screenshots/overview.png",
+    "screenshots/pods.png",
+    "screenshots/detail.png",
+    "screenshots/logs.png",
+    "screenshots/flux.png",
+    "screenshots/actions.png",
+    "screenshots/shell.png",
+    "screenshots/settings.png",
+    "screenshots/chooser.png"
+  ],
   "requirements": {
-    "paseo": ">=0.8.0"
-  }
+    "paseo": ">=0.21.4"
+  },
+  "icon": "assets/icon.png"
 }

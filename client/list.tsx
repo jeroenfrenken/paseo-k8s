@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import type { ClusterEvent, ClusterNode, Overview, Pod, Workload } from "../shared/contracts";
 import {
   formatAge,
@@ -7,6 +7,7 @@ import {
   formatMemory,
   HEALTH_STYLE,
   STATUS,
+  withAlpha,
   type Tokens,
 } from "./theme";
 import { podHaystack } from "./owner";
@@ -261,7 +262,6 @@ export function ResourceTable({
   query,
   selectedKey,
   tokens,
-  compact,
   onSelect,
   emptyLabel,
 }: {
@@ -269,11 +269,12 @@ export function ResourceTable({
   query: string;
   selectedKey: string | null;
   tokens: Tokens;
-  compact: boolean;
   onSelect: (key: string) => void;
   emptyLabel: string;
 }) {
   const [sort, setSort] = useState<{ index: number; ascending: boolean } | null>(null);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  const [viewportWidth, setViewportWidth] = useState(0);
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -286,23 +287,29 @@ export function ResourceTable({
   }, [model.rows, query, sort]);
 
   // Wide enough that the columns keep their shape; the strip scrolls sideways
-  // rather than crushing every cell on a narrow window.
-  const minWidth = model.columns.reduce(
-    (total, column) => total + (column.flex ? 220 : (column.width ?? 100)),
-    26,
-  );
+  // instead of crushing cells when the detail drawer or a narrow window shrinks it.
+  const minWidth =
+    16 + 10 + model.columns.length * 8 +
+    model.columns.reduce((total, column) => total + (column.flex ? 180 : (column.width ?? 100)), 0);
+  const contentWidth = Math.max(viewportWidth, minWidth);
+
+  const onLayout = (event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.width;
+    if (next > 0 && Math.abs(next - viewportWidth) > 0.5) setViewportWidth(next);
+  };
 
   const body = (
-    <View style={{ minWidth: compact ? minWidth : undefined, flex: compact ? undefined : 1 }}>
+    <View style={{ width: contentWidth }}>
       <View
         style={{
           flexDirection: "row",
           alignItems: "center",
           gap: 8,
-          paddingVertical: 6,
+          paddingVertical: 8,
           paddingHorizontal: 8,
           borderBottomWidth: 1,
           borderBottomColor: tokens.border,
+          backgroundColor: withAlpha(tokens.ink, 0.02),
         }}
       >
         <View style={{ width: 10 }} />
@@ -318,13 +325,17 @@ export function ResourceTable({
                     : { index, ascending: true },
                 )
               }
-              style={columnStyle(column)}
+              style={({ pressed }) => [
+                columnStyle(column),
+                { cursor: "pointer", opacity: pressed ? 0.65 : 1 },
+              ]}
             >
               <Text
                 style={{
                   color: active ? tokens.ink : tokens.muted,
                   fontSize: 10,
                   fontWeight: "600",
+                  letterSpacing: 0.3,
                   textAlign: column.align === "right" ? "right" : "left",
                 }}
                 numberOfLines={1}
@@ -338,26 +349,39 @@ export function ResourceTable({
       </View>
 
       {rows.length === 0 ? (
-        <Text style={{ color: tokens.muted, fontSize: 12, padding: 14 }}>
+        <Text style={{ color: tokens.muted, fontSize: 12, padding: 16 }}>
           {query.trim() === "" ? emptyLabel : `Nothing matches "${query.trim()}".`}
         </Text>
       ) : (
         rows.map((row, rowIndex) => {
           const selected = row.selectionKey === selectedKey;
+          const hovered = hoverKey === row.selectionKey;
           return (
             <Pressable
               key={row.selectionKey}
               onPress={() => onSelect(row.selectionKey)}
-              style={{
+              onHoverIn={() => setHoverKey(row.selectionKey)}
+              onHoverOut={() => setHoverKey((current) => (current === row.selectionKey ? null : current))}
+              style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
-                paddingVertical: 6,
+                paddingVertical: 7,
                 paddingHorizontal: 8,
-                backgroundColor: selected ? tokens.rowSelected : rowIndex % 2 === 1 ? tokens.row : "transparent",
-              }}
+                cursor: "pointer",
+                opacity: pressed ? 0.75 : 1,
+                backgroundColor: selected
+                  ? tokens.rowSelected
+                  : hovered
+                    ? tokens.rowHover
+                    : rowIndex % 2 === 1
+                      ? tokens.row
+                      : "transparent",
+              })}
             >
-              <Text style={{ width: 10, color: row.health.color, fontSize: 9 }}>{row.health.glyph}</Text>
+              <Text style={{ width: 10, color: row.health.color, fontSize: 10, lineHeight: 13 }}>
+                {row.health.glyph}
+              </Text>
               {model.columns.map((column, index) => (
                 <Text
                   key={column.title}
@@ -365,7 +389,7 @@ export function ResourceTable({
                   style={{
                     ...columnStyle(column),
                     color: index === 0 ? tokens.ink : tokens.muted,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: index === 0 ? "500" : "400",
                     textAlign: column.align === "right" ? "right" : "left",
                     ...(column.numeric ? { fontVariant: ["tabular-nums" as const] } : {}),
@@ -381,34 +405,33 @@ export function ResourceTable({
     </View>
   );
 
+  const criticalCount = rows.filter((row) => row.health.color === STATUS.critical).length;
+
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1 }} onLayout={onLayout}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }}>
-        {compact ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {body}
-          </ScrollView>
-        ) : (
-          body
-        )}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          {body}
+        </ScrollView>
       </ScrollView>
       <View
         style={{
-          paddingHorizontal: 10,
-          paddingVertical: 5,
+          paddingHorizontal: 12,
+          paddingVertical: 7,
           borderTopWidth: 1,
           borderTopColor: tokens.border,
           flexDirection: "row",
+          alignItems: "center",
           gap: 10,
         }}
       >
-        <Text style={{ color: tokens.muted, fontSize: 10, fontVariant: ["tabular-nums"] }}>
+        <Text style={{ color: tokens.muted, fontSize: 11, fontVariant: ["tabular-nums"] }}>
           {rows.length}
           {rows.length === model.rows.length ? "" : ` of ${model.rows.length}`} items
         </Text>
-        {rows.some((row) => row.health.color === STATUS.critical) ? (
-          <Text style={{ color: STATUS.critical, fontSize: 10 }}>
-            ■ {rows.filter((row) => row.health.color === STATUS.critical).length} down
+        {criticalCount > 0 ? (
+          <Text style={{ color: STATUS.critical, fontSize: 11, fontWeight: "600" }}>
+            ■ {criticalCount} down
           </Text>
         ) : null}
       </View>

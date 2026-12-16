@@ -5,9 +5,9 @@ import { formatNodeContext } from "./node-context";
 /**
  * The slice of PaseoApi this plugin uses.
  *
- * The installed @getpaseo/client is older than the SDK declarations, so
- * `PaseoApi` widens to `any` and the compiler cannot check these calls. Declaring
- * the shape here restores some discipline and documents exactly what we depend on.
+ * The plugin accesses Paseo through the server RPC context rather than importing
+ * `PaseoApi` directly, so declaring the shape here documents exactly what the
+ * plugin depends on and keeps those calls type-checked.
  */
 export interface AgentCreateOptions {
   config: { provider: string; modeId?: string };

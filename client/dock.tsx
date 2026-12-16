@@ -11,7 +11,7 @@ import {
   type Pod,
   type PodLogs,
 } from "../shared/contracts";
-import { clockTime, errorMessage, formatAge, STATUS, withAlpha, type Tokens } from "./theme";
+import { clockTime, errorMessage, formatUpdated, STATUS, withAlpha, type Tokens } from "./theme";
 import { Button, Chip, IconButton, SearchField } from "./ui";
 
 export type DockTab =
@@ -86,15 +86,15 @@ export function DockResizer({
     <View
       {...responder.panHandlers}
       style={{
-        height: 12,
+        height: 11,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: dragging ? withAlpha(tokens.accent, 0.18) : "transparent",
+        backgroundColor: dragging ? withAlpha(tokens.accent, 0.15) : "transparent",
         borderTopWidth: 1,
         borderTopColor: tokens.border,
       }}
     >
-      <View style={{ width: 44, height: 3, borderRadius: 2, backgroundColor: dragging ? tokens.accent : tokens.border }} />
+      <View style={{ width: 42, height: 4, borderRadius: 2, backgroundColor: dragging ? tokens.accent : withAlpha(tokens.ink, 0.18) }} />
     </View>
   );
 }
@@ -114,18 +114,18 @@ function Transcript({
     return empty === "" ? (
       <View style={{ flex: 1 }} />
     ) : (
-      <Text style={{ color: tokens.muted, fontSize: 11, padding: 10 }}>{empty}</Text>
+      <Text style={{ color: tokens.muted, fontSize: 12, padding: 12 }}>{empty}</Text>
     );
   }
   return (
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 10 }}>
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View>
           {lines.map((line) => (
             <Text
               key={line.key}
               selectable
-              style={{ color: line.tone ?? tokens.ink, fontFamily: tokens.mono, fontSize: 10, lineHeight: 15 }}
+              style={{ color: line.tone ?? tokens.ink, fontFamily: tokens.mono, fontSize: 11, lineHeight: 17 }}
             >
               {line.timestamp ? <Text style={{ color: tokens.muted }}>{line.timestamp}  </Text> : null}
               {line.text === "" ? " " : line.text}
@@ -208,16 +208,20 @@ export function LogsTab({
           gap: 6,
           alignItems: "center",
           paddingHorizontal: 10,
-          paddingVertical: 6,
+          paddingVertical: 8,
           borderBottomWidth: 1,
           borderBottomColor: tokens.border,
         }}
       >
-        {pod.containerNames.length > 1
-          ? pod.containerNames.map((name) => (
+        {pod.containerNames.length > 1 ? (
+          <>
+            {pod.containerNames.map((name) => (
               <Chip key={name} label={name} selected={container === name} tokens={tokens} onPress={() => setContainer(name)} />
-            ))
-          : null}
+            ))}
+            <View style={{ width: 1, height: 16, backgroundColor: tokens.border, marginHorizontal: 2 }} />
+          </>
+        ) : null}
+        <Text style={{ color: tokens.muted, fontSize: 11 }}>Tail</Text>
         {LOG_TAIL_OPTIONS.map((option) => (
           <Chip
             key={option}
@@ -227,6 +231,7 @@ export function LogsTab({
             onPress={() => setTailLines(option)}
           />
         ))}
+        <View style={{ width: 1, height: 16, backgroundColor: tokens.border, marginHorizontal: 2 }} />
         {pod.restarts > 0 ? (
           <Chip label="Previous" selected={previous} tokens={tokens} onPress={() => setPrevious((value) => !value)} />
         ) : null}
@@ -238,22 +243,39 @@ export function LogsTab({
           tokens={tokens}
           style={{ flexGrow: 1, flexBasis: 150 }}
         />
-        {loading ? <ActivityIndicator color={tokens.muted} /> : null}
-        <IconButton glyph="⟳" tokens={tokens} onPress={() => setReloadToken((token) => token + 1)} label="Reload" />
+        {loading ? <ActivityIndicator size="small" color={tokens.muted} /> : null}
+        <IconButton
+          glyph="⟳"
+          tokens={tokens}
+          onPress={() => setReloadToken((token) => token + 1)}
+          label="Reload"
+          accessibilityLabel="Reload logs"
+        />
       </View>
 
       {failure ? (
-        <Text style={{ color: STATUS.serious, fontSize: 11, padding: 10 }}>◆ {failure}</Text>
+        <View style={{ padding: 12, flexDirection: "row", gap: 6 }}>
+          <Text style={{ color: STATUS.serious, fontSize: 12 }}>◆</Text>
+          <Text style={{ color: STATUS.serious, fontSize: 12, flex: 1, lineHeight: 17 }}>{failure}</Text>
+        </View>
       ) : (
-        <Transcript lines={lines} tokens={tokens} empty={loading ? "Loading…" : "No log lines in this range."} />
+        <Transcript lines={lines} tokens={tokens} empty={loading ? "Loading log lines…" : "No log lines in this range."} />
       )}
 
       {logs && !failure ? (
-        <Text style={{ color: tokens.muted, fontSize: 10, paddingHorizontal: 10, paddingBottom: 6 }}>
+        <Text
+          style={{
+            color: tokens.muted,
+            fontSize: 11,
+            paddingHorizontal: 12,
+            paddingBottom: 8,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
           {lines.length}
           {needle === "" ? "" : ` of ${logs.lines.length}`} lines
           {logs.container ? ` · ${logs.container}` : ""}
-          {logs.previous ? " · previous container" : ""} · read {formatAge(logs.fetchedAt)} ago
+          {logs.previous ? " · previous container" : ""} · read {formatUpdated(logs.fetchedAt)}
         </Text>
       ) : null}
     </View>
@@ -394,11 +416,12 @@ export function ShellTab({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          gap: 7,
+          gap: 8,
           paddingHorizontal: 10,
           paddingVertical: 8,
           borderTopWidth: 1,
           borderTopColor: tokens.border,
+          backgroundColor: withAlpha(tokens.ink, 0.015),
         }}
       >
         <Text style={{ color: tokens.muted, fontSize: 11 }} numberOfLines={1}>
@@ -406,11 +429,11 @@ export function ShellTab({
           {namespace ? `/${namespace}` : ""}
         </Text>
         {bash ? (
-          <Pressable onPress={onOpenSettings} hitSlop={6}>
-            <Text style={{ color: STATUS.warning, fontSize: 10 }}>▲ bash</Text>
+          <Pressable onPress={onOpenSettings} hitSlop={6} accessibilityRole="button" accessibilityLabel="Open command settings" style={{ cursor: "pointer" }}>
+            <Text style={{ color: STATUS.warning, fontSize: 11, fontWeight: "600" }}>▲ bash</Text>
           </Pressable>
         ) : null}
-        <Text style={{ color: tokens.accent, fontFamily: tokens.mono, fontSize: 12 }}>❯</Text>
+        <Text style={{ color: tokens.accent, fontFamily: tokens.mono, fontSize: 13 }}>❯</Text>
         <TextInput
           value={input}
           onChangeText={setInput}
@@ -438,22 +461,94 @@ export function ShellTab({
           autoCorrect={false}
           spellCheck={false}
           returnKeyType="send"
-          style={{ flex: 1, color: tokens.ink, fontFamily: tokens.mono, fontSize: 12, paddingVertical: 4 }}
+          style={{ flex: 1, color: tokens.ink, fontFamily: tokens.mono, fontSize: 13, paddingVertical: 5 }}
         />
-        {busy ? <ActivityIndicator color={tokens.muted} /> : null}
+        {busy ? <ActivityIndicator size="small" color={tokens.muted} /> : null}
         {entries.length > 0 ? (
-          <IconButton glyph="⌫" tokens={tokens} onPress={() => setEntries([])} />
+          <IconButton
+            glyph="⌫"
+            tokens={tokens}
+            onPress={() => setEntries([])}
+            accessibilityLabel="Clear transcript"
+          />
         ) : null}
-        <IconButton glyph="⚙" tokens={tokens} onPress={onOpenSettings} />
+        <IconButton
+          glyph="⚙"
+          tokens={tokens}
+          onPress={onOpenSettings}
+          accessibilityLabel="Command settings"
+        />
         <Button label="Run" tone="primary" tokens={tokens} onPress={() => submit.current(input)} disabled={busy} />
       </View>
     </View>
   );
 }
 
+function DockTabButton({
+  tab,
+  active,
+  tokens,
+  onSelect,
+  onClose,
+}: {
+  tab: DockTab;
+  active: boolean;
+  tokens: Tokens;
+  onSelect: () => void;
+  onClose: () => void;
+}) {
+  const [hovered, hoverProps] = useState(false);
+  return (
+    <Pressable
+      onPress={onSelect}
+      onHoverIn={() => hoverProps(true)}
+      onHoverOut={() => hoverProps(false)}
+      accessibilityRole="tab"
+      aria-selected={active}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        paddingHorizontal: 11,
+        paddingVertical: 8,
+        cursor: "pointer",
+        opacity: pressed ? 0.75 : 1,
+        backgroundColor: active ? tokens.raised : hovered ? tokens.rowHover : "transparent",
+        borderBottomWidth: 2,
+        borderBottomColor: active ? tokens.accent : "transparent",
+      })}
+    >
+      <Text style={{ color: active ? tokens.accent : tokens.muted, fontSize: 11 }}>
+        {tab.kind === "shell" ? "❯" : "≡"}
+      </Text>
+      <Text
+        style={{
+          color: active ? tokens.ink : tokens.muted,
+          fontSize: 12,
+          fontWeight: active ? "600" : "400",
+          maxWidth: 200,
+        }}
+        numberOfLines={1}
+      >
+        {tab.title}
+      </Text>
+      <Pressable
+        onPress={onClose}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`Close ${tab.title}`}
+        style={{ paddingHorizontal: 1, cursor: "pointer" }}
+      >
+        <Text style={{ color: tokens.muted, fontSize: 14, lineHeight: 15 }}>×</Text>
+      </Pressable>
+    </Pressable>
+  );
+}
+
 export function DockTabStrip({
   tabs,
   activeId,
+  collapsed,
   tokens,
   onSelect,
   onClose,
@@ -462,6 +557,7 @@ export function DockTabStrip({
 }: {
   tabs: DockTab[];
   activeId: string | null;
+  collapsed: boolean;
   tokens: Tokens;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
@@ -471,44 +567,28 @@ export function DockTabStrip({
   return (
     <View style={{ flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: tokens.border }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ alignItems: "center" }}>
-        {tabs.map((tab) => {
-          const active = tab.id === activeId;
-          return (
-            <Pressable
-              key={tab.id}
-              onPress={() => onSelect(tab.id)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                paddingHorizontal: 10,
-                paddingVertical: 7,
-                backgroundColor: active ? tokens.raised : "transparent",
-                borderBottomWidth: 2,
-                borderBottomColor: active ? tokens.accent : "transparent",
-              }}
-            >
-              <Text style={{ color: active ? tokens.ink : tokens.muted, fontSize: 11 }}>
-                {tab.kind === "shell" ? "❯" : "≡"}
-              </Text>
-              <Text
-                style={{ color: active ? tokens.ink : tokens.muted, fontSize: 11, maxWidth: 200 }}
-                numberOfLines={1}
-              >
-                {tab.title}
-              </Text>
-              <Pressable onPress={() => onClose(tab.id)} hitSlop={8}>
-                <Text style={{ color: tokens.muted, fontSize: 13 }}>×</Text>
-              </Pressable>
-            </Pressable>
-          );
-        })}
+        {tabs.map((tab) => (
+          <DockTabButton
+            key={tab.id}
+            tab={tab}
+            active={tab.id === activeId}
+            tokens={tokens}
+            onSelect={() => onSelect(tab.id)}
+            onClose={() => onClose(tab.id)}
+          />
+        ))}
       </ScrollView>
-      <View style={{ flexDirection: "row", gap: 4, paddingHorizontal: 8 }}>
+      <View style={{ flex: 1 }} />
+      <View style={{ flexDirection: "row", gap: 4, paddingHorizontal: 8, alignItems: "center" }}>
         {tabs.some((tab) => tab.kind === "shell") ? null : (
-          <IconButton glyph="❯" tokens={tokens} onPress={onAddShell} label="Shell" />
+          <IconButton glyph="❯" tokens={tokens} onPress={onAddShell} label="Shell" accessibilityLabel="Open shell" />
         )}
-        <IconButton glyph="▾" tokens={tokens} onPress={onCollapse} />
+        <IconButton
+          glyph={collapsed ? "▴" : "▾"}
+          tokens={tokens}
+          onPress={onCollapse}
+          accessibilityLabel={collapsed ? "Expand dock" : "Collapse dock"}
+        />
       </View>
     </View>
   );

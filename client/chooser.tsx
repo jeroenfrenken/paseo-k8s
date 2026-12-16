@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
 import { checkTooling, type Overview, type ToolReport } from "../shared/contracts";
 import { STATUS, withAlpha, type Tokens } from "./theme";
-import { Button, SectionLabel } from "./ui";
+import { Button, SectionLabel, useHover } from "./ui";
 import { RESOURCE_GLYPHS, RESOURCE_LABELS, type ResourceKind } from "./list";
 
 interface ChoiceMeta {
@@ -58,21 +58,24 @@ function Tile({
   tokens: Tokens;
   onPress: () => void;
 }) {
+  const [hovered, hoverProps] = useHover();
   return (
     <Pressable
       onPress={disabled ? () => {} : onPress}
-      style={{
+      {...(disabled ? {} : hoverProps)}
+      style={({ pressed }) => ({
         flexGrow: 1,
         flexBasis: 210,
         maxWidth: 340,
-        opacity: disabled ? 0.55 : 1,
+        opacity: disabled ? 0.5 : pressed ? 0.78 : 1,
         borderWidth: 1,
-        borderColor: tokens.border,
+        borderColor: hovered && !disabled ? withAlpha(tokens.accent, 0.55) : tokens.border,
         borderRadius: 10,
-        backgroundColor: tokens.raised,
+        backgroundColor: hovered && !disabled ? tokens.rowHover : tokens.raised,
         padding: 14,
         gap: 5,
-      }}
+        cursor: disabled ? "auto" : "pointer",
+      })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Text style={{ color: tokens.accent, fontSize: 13 }}>{RESOURCE_GLYPHS[kind]}</Text>

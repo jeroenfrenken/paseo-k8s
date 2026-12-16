@@ -48,6 +48,7 @@ export interface Tokens {
   surface: string;
   raised: string;
   row: string;
+  rowHover: string;
   rowSelected: string;
   border: string;
   ink: string;
@@ -63,6 +64,7 @@ export function tokensFor(theme: PluginTheme, platform: "ios" | "android" | "web
     surface: theme.colors.surface0,
     raised: withAlpha(ink, 0.04),
     row: withAlpha(ink, 0.03),
+    rowHover: withAlpha(ink, 0.055),
     rowSelected: withAlpha(theme.colors.accent, 0.16),
     border: withAlpha(ink, 0.1),
     ink,
@@ -70,6 +72,12 @@ export function tokensFor(theme: PluginTheme, platform: "ios" | "android" | "web
     accent: theme.colors.accent,
     accentInk: theme.colors.accentForeground,
   };
+}
+
+/** Relative age for a timestamp that refreshes with the cluster snapshot. */
+export function formatUpdated(iso: string): string {
+  if (Date.now() - new Date(iso).getTime() < 5000) return "just now";
+  return `${formatAge(iso)} ago`;
 }
 
 export function formatAge(iso: string | null): string {

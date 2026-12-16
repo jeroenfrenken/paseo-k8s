@@ -11,7 +11,7 @@ import {
   type Overview,
 } from "../shared/contracts";
 import { errorMessage, formatAge, STATUS, withAlpha, type Tokens } from "./theme";
-import { Banner, Button, Card, SearchField, StatTile } from "./ui";
+import { Banner, Button, Card, SearchField, StatTile, useHover } from "./ui";
 
 /** Flux revisions look like `master@sha1:<40 hex>`; show the bit humans use. */
 function shortRevision(revision: string | null): string {
@@ -59,26 +59,42 @@ function FluxRow({
   onAction: (action: "reconcile" | "suspend" | "resume", resource: FluxResource) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [hovered, hoverProps] = useHover();
   const status = statusOf(resource);
 
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: tokens.border, paddingVertical: 7, gap: 5 }}>
-      <Pressable onPress={() => setExpanded((value) => !value)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Pressable
+        onPress={() => setExpanded((value) => !value)}
+        {...hoverProps}
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          cursor: "pointer",
+          opacity: pressed ? 0.75 : 1,
+          backgroundColor: expanded ? tokens.rowSelected : hovered ? tokens.rowHover : "transparent",
+          borderRadius: 6,
+          paddingHorizontal: 4,
+          paddingVertical: 2,
+          marginHorizontal: -4,
+        })}
+      >
         <Text style={{ color: status.color, fontSize: 10, width: 12 }}>{status.glyph}</Text>
         <Text style={{ color: tokens.ink, fontSize: 12, fontWeight: "500", flexShrink: 1 }} numberOfLines={1}>
           {resource.name}
         </Text>
-        <Text style={{ color: tokens.muted, fontSize: 10 }} numberOfLines={1}>
+        <Text style={{ color: tokens.muted, fontSize: 11 }} numberOfLines={1}>
           {resource.namespace}
         </Text>
         <View style={{ flex: 1 }} />
         {pendingImage ? (
-          <Text style={{ color: STATUS.warning, fontSize: 10 }}>▲ update pending</Text>
+          <Text style={{ color: STATUS.warning, fontSize: 11 }}>▲ update pending</Text>
         ) : null}
-        <Text style={{ color: tokens.muted, fontSize: 10, fontFamily: tokens.mono }} numberOfLines={1}>
+        <Text style={{ color: tokens.muted, fontSize: 11, fontFamily: tokens.mono }} numberOfLines={1}>
           {resource.kind === "ImagePolicy" ? shortImage(resource.latestImage) : shortRevision(resource.revision)}
         </Text>
-        <Text style={{ color: tokens.muted, fontSize: 10, width: 38, textAlign: "right" }}>
+        <Text style={{ color: tokens.muted, fontSize: 11, width: 42, textAlign: "right" }}>
           {formatAge(resource.lastReconciled)}
         </Text>
       </Pressable>
@@ -86,15 +102,15 @@ function FluxRow({
       {expanded ? (
         <View style={{ gap: 6, paddingLeft: 20 }}>
           {resource.source ? (
-            <Text style={{ color: tokens.muted, fontSize: 10, fontFamily: tokens.mono }}>{resource.source}</Text>
+            <Text style={{ color: tokens.muted, fontSize: 11, fontFamily: tokens.mono }}>{resource.source}</Text>
           ) : null}
           {resource.message ? (
-            <Text style={{ color: resource.ready === false ? STATUS.critical : tokens.muted, fontSize: 10 }}>
+            <Text style={{ color: resource.ready === false ? STATUS.critical : tokens.muted, fontSize: 11 }}>
               {resource.message}
             </Text>
           ) : null}
           {pendingImage ? (
-            <Text style={{ color: STATUS.warning, fontSize: 10, fontFamily: tokens.mono }}>
+            <Text style={{ color: STATUS.warning, fontSize: 11, fontFamily: tokens.mono }}>
               running {shortImage(pendingImage)} → latest {shortImage(resource.latestImage)}
             </Text>
           ) : null}
@@ -250,7 +266,7 @@ export function FluxPane({
                     {snapshot.git.branch} not applied yet
                   </Text>
                   {snapshot.git.commits.map((commit) => (
-                    <Text key={commit.sha} style={{ color: tokens.muted, fontSize: 10, fontFamily: tokens.mono }} numberOfLines={1}>
+                    <Text key={commit.sha} style={{ color: tokens.muted, fontSize: 11, fontFamily: tokens.mono }} numberOfLines={1}>
                       {commit.sha} {commit.subject}
                     </Text>
                   ))}
@@ -294,7 +310,7 @@ export function FluxPane({
             );
           })}
 
-          <Text style={{ color: tokens.muted, fontSize: 10 }}>
+          <Text style={{ color: tokens.muted, fontSize: 11 }}>
             Flux state is cluster-wide and ignores the namespace filter · read {formatAge(snapshot.fetchedAt)} ago
           </Text>
         </>

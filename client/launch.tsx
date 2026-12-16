@@ -133,7 +133,7 @@ export function LaunchAgentPanel({
         <Button label="Cancel" tokens={tokens} onPress={onClose} />
       </View>
 
-      <Text style={{ color: tokens.muted, fontSize: 10 }}>
+      <Text style={{ color: tokens.muted, fontSize: 11 }}>
         Creates a fresh workspace and starts an agent in it with a live snapshot of this
         resource: status, events and logs.
       </Text>
@@ -156,7 +156,7 @@ export function LaunchAgentPanel({
         }}
       />
 
-      <Text style={{ color: tokens.muted, fontSize: 10 }}>New workspace in project</Text>
+      <Text style={{ color: tokens.muted, fontSize: 11 }}>New workspace in project</Text>
       {loadingTargets ? (
         <Text style={{ color: tokens.muted, fontSize: 11 }}>Loading projects…</Text>
       ) : projects.length === 0 ? (
@@ -192,14 +192,14 @@ export function LaunchAgentPanel({
             onPress={() => setIsolation("directory")}
           />
           {!project.supportsWorktree ? (
-            <Text style={{ color: tokens.muted, fontSize: 10 }}>{project.name} is not a git project</Text>
+            <Text style={{ color: tokens.muted, fontSize: 11 }}>{project.name} is not a git project</Text>
           ) : null}
         </View>
       ) : null}
 
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <View style={{ flexGrow: 1, flexBasis: 130, gap: 4 }}>
-          <Text style={{ color: tokens.muted, fontSize: 10 }}>Agent</Text>
+          <Text style={{ color: tokens.muted, fontSize: 11 }}>Agent</Text>
           <Dropdown
             value={providerId}
             options={providers.map((entry) => ({ value: entry.id, label: entry.label }))}
@@ -215,7 +215,7 @@ export function LaunchAgentPanel({
           />
         </View>
         <View style={{ flexGrow: 2, flexBasis: 180, gap: 4 }}>
-          <Text style={{ color: tokens.muted, fontSize: 10 }}>Model</Text>
+          <Text style={{ color: tokens.muted, fontSize: 11 }}>Model</Text>
           <Dropdown
             value={modelId}
             options={models.map((model) => ({
@@ -236,7 +236,7 @@ export function LaunchAgentPanel({
       {provider?.autoModeId ? (
         <Pressable
           onPress={() => setAutoApprove((value) => !value)}
-          style={{ flexDirection: "row", gap: 8, alignItems: "center" }}
+          style={{ flexDirection: "row", gap: 8, alignItems: "center", cursor: "pointer" }}
         >
           <Text style={{ color: autoApprove ? tokens.accent : tokens.muted, fontSize: 13 }}>
             {autoApprove ? "☑" : "☐"}

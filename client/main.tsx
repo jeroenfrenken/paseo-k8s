@@ -14,6 +14,7 @@ import {
 import {
   errorMessage,
   formatAge,
+  formatUpdated,
   PHASE_ORDER,
   PHASE_STYLE,
   STATUS,
@@ -282,17 +283,35 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
   // heavy; keep it keyed to the data it actually depends on.
   const content = useMemo(() => {
     if (!config) {
-      return <Text style={{ color: tokens.muted, fontSize: 12, padding: 16 }}>Loading configuration…</Text>;
+      return (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 24 }}>
+          <ActivityIndicator color={tokens.muted} />
+          <Text style={{ color: tokens.muted, fontSize: 12 }}>Loading configuration…</Text>
+        </View>
+      );
     }
     if (!configured) {
       return (
-        <ScrollView contentContainerStyle={{ padding: 16 }}>
-          <Card tokens={tokens}>
-            <Text style={{ color: tokens.ink, fontSize: 13, fontWeight: "600" }}>
+        <ScrollView contentContainerStyle={{ padding: compact ? 16 : 24 }}>
+          <Card tokens={tokens} style={{ maxWidth: 520, width: "100%", alignSelf: "center", padding: 20, gap: 10 }}>
+            <View
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 9,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: withAlpha(tokens.accent, 0.12),
+              }}
+            >
+              <Text style={{ color: tokens.accent, fontSize: 16 }}>◈</Text>
+            </View>
+            <Text style={{ color: tokens.ink, fontSize: 15, fontWeight: "600" }}>
               {environmentLabel} has no kubeconfig yet
             </Text>
-            <Text style={{ color: tokens.muted, fontSize: 12 }}>
-              Add one in Settings, or switch to an environment that is configured.
+            <Text style={{ color: tokens.muted, fontSize: 12, lineHeight: 18 }}>
+              Add one in Settings, or switch to an environment that is configured. Everything the panel reads stays
+              on this host and goes straight to the cluster API.
             </Text>
             <View style={{ flexDirection: "row" }}>
               <Button label="Open settings" tone="primary" tokens={tokens} onPress={() => setMode("settings")} />
@@ -303,13 +322,23 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
     }
     if (error) {
       return (
-        <ScrollView contentContainerStyle={{ padding: 16 }}>
-          <Banner tone="critical" title="Could not load" lines={[error]} tokens={tokens} />
+        <ScrollView contentContainerStyle={{ padding: compact ? 16 : 24 }}>
+          <View style={{ maxWidth: 560, width: "100%", alignSelf: "center", gap: 10 }}>
+            <Banner tone="critical" title="Could not load cluster" lines={[error]} tokens={tokens} />
+            <View style={{ flexDirection: "row" }}>
+              <Button label="Try again" tokens={tokens} onPress={refresh} />
+            </View>
+          </View>
         </ScrollView>
       );
     }
     if (!overview || !activeTab) {
-      return <Text style={{ color: tokens.muted, fontSize: 12, padding: 16 }}>Loading…</Text>;
+      return (
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 24 }}>
+          <ActivityIndicator color={tokens.muted} />
+          <Text style={{ color: tokens.muted, fontSize: 12 }}>Loading cluster…</Text>
+        </View>
+      );
     }
     if (activeTab.kind === "overview") {
       return <OverviewPane overview={overview} tokens={tokens} compact={compact} />;
@@ -345,13 +374,12 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
           query={query}
           selectedKey={selectedKey}
           tokens={tokens}
-          compact={compact}
           onSelect={(key) => selectKey((current) => (current === key ? null : key))}
           emptyLabel={`No ${RESOURCE_LABELS[activeTab.kind].toLowerCase()} in this scope.`}
         />
       </View>
     );
-  }, [config, configured, environmentLabel, error, overview, activeTab, query, selectedKey, tokens, compact, environmentId, namespace, environment]);
+  }, [config, configured, environmentLabel, error, overview, activeTab, query, selectedKey, tokens, compact, environmentId, namespace, environment, refresh]);
 
   if (config && !anyConfigured && mode === "browse") {
     return (
@@ -401,14 +429,14 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
       <View
         style={{
           paddingHorizontal: compact ? 12 : 18,
-          paddingTop: compact ? 10 : 14,
-          paddingBottom: 10,
+          paddingTop: compact ? 10 : 12,
+          paddingBottom: compact ? 9 : 10,
           gap: 8,
           borderBottomWidth: 1,
           borderBottomColor: tokens.border,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <Dropdown
             value={environmentId}
             options={environmentOptions}
@@ -419,43 +447,62 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
             }}
             tokens={tokens}
             title="Cluster"
-            minWidth={compact ? 150 : 190}
+            minWidth={compact ? 150 : 200}
             emphasis
           />
-          <View style={{ flex: 1 }} />
-          {loading ? <ActivityIndicator color={tokens.muted} /> : null}
-          <IconButton glyph="⟳" tokens={tokens} onPress={refresh} label={compact ? undefined : "Refresh"} />
+          {environment?.isProduction ? (
+            <View
+              style={{
+                paddingHorizontal: 7,
+                paddingVertical: 3,
+                borderRadius: 6,
+                borderWidth: 1,
+                borderColor: withAlpha(STATUS.critical, 0.35),
+                backgroundColor: withAlpha(STATUS.critical, 0.1),
+              }}
+            >
+              <Text style={{ color: STATUS.critical, fontSize: 9.5, fontWeight: "700", letterSpacing: 0.7 }}>
+                PRODUCTION
+              </Text>
+            </View>
+          ) : null}
+          <View style={{ flex: 1, minWidth: 8 }} />
+          {loading ? <ActivityIndicator size="small" color={tokens.muted} /> : null}
+          <IconButton
+            glyph="⟳"
+            tokens={tokens}
+            onPress={refresh}
+            label={compact ? undefined : "Refresh"}
+            accessibilityLabel="Refresh"
+          />
           <IconButton
             glyph="◷"
             tokens={tokens}
             active={autoRefresh}
             onPress={() => setAutoRefresh((value) => !value)}
             label={compact ? undefined : autoRefresh ? "Auto" : "Manual"}
+            accessibilityLabel={autoRefresh ? "Auto-refresh on" : "Auto-refresh off"}
           />
-          <IconButton glyph="❯" tokens={tokens} onPress={() => openShell()} label={compact ? undefined : "Shell"} />
-          <IconButton glyph="⚙" tokens={tokens} onPress={() => setMode("settings")} label={compact ? undefined : "Settings"} />
+          <IconButton
+            glyph="❯"
+            tokens={tokens}
+            onPress={() => openShell()}
+            label={compact ? undefined : "Shell"}
+            accessibilityLabel="Shell"
+          />
+          <IconButton
+            glyph="⚙"
+            tokens={tokens}
+            onPress={() => setMode("settings")}
+            label={compact ? undefined : "Settings"}
+            accessibilityLabel="Settings"
+          />
         </View>
-
-        {environment?.isProduction ? (
-          <View
-            style={{
-              alignSelf: "flex-start",
-              paddingHorizontal: 8,
-              paddingVertical: 2,
-              borderRadius: 5,
-              backgroundColor: withAlpha(STATUS.critical, 0.14),
-            }}
-          >
-            <Text style={{ color: STATUS.critical, fontSize: 10, fontWeight: "700", letterSpacing: 0.5 }}>
-              PRODUCTION
-            </Text>
-          </View>
-        ) : null}
 
         {overview ? (
           <Text style={{ color: tokens.muted, fontSize: 11 }} numberOfLines={1}>
             {overview.contextName} · {overview.serverUrl}
-            {overview.version ? ` · ${overview.version}` : ""} · updated {formatAge(overview.fetchedAt)} ago
+            {overview.version ? ` · ${overview.version}` : ""} · updated {formatUpdated(overview.fetchedAt)}
           </Text>
         ) : null}
       </View>
@@ -470,7 +517,7 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
           paddingRight: compact ? 8 : 14,
           borderBottomWidth: 1,
           borderBottomColor: tokens.border,
-          backgroundColor: withAlpha(tokens.ink, 0.02),
+          backgroundColor: withAlpha(tokens.ink, 0.018),
         }}
       >
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }}>
@@ -480,21 +527,27 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
               return (
                 <Pressable
                   key={tab.id}
+                  role="tab"
+                  aria-selected={active}
                   onPress={() => {
                     setActiveTabId(tab.id);
                     setMode("browse");
                   }}
-                  style={{
+                  style={({ pressed }) => ({
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 6,
-                    paddingHorizontal: 11,
+                    paddingLeft: 11,
+                    paddingRight: tabs.length > 1 ? 7 : 11,
                     paddingVertical: 9,
                     borderBottomWidth: 2,
                     borderBottomColor: active ? tokens.accent : "transparent",
-                  }}
+                    backgroundColor: active ? withAlpha(tokens.accent, 0.05) : "transparent",
+                    cursor: "pointer",
+                    opacity: pressed ? 0.75 : 1,
+                  })}
                 >
-                  <Text style={{ color: active ? tokens.ink : tokens.muted, fontSize: 11 }}>
+                  <Text style={{ color: active ? tokens.accent : tokens.muted, fontSize: 11 }}>
                     {RESOURCE_GLYPHS[tab.kind]}
                   </Text>
                   <Text
@@ -516,8 +569,11 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
                         })
                       }
                       hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Close ${RESOURCE_LABELS[tab.kind]} tab`}
+                      style={{ paddingHorizontal: 2, cursor: "pointer" }}
                     >
-                      <Text style={{ color: tokens.muted, fontSize: 13 }}>×</Text>
+                      <Text style={{ color: tokens.muted, fontSize: 14, lineHeight: 15 }}>×</Text>
                     </Pressable>
                   ) : null}
                 </Pressable>
@@ -525,14 +581,23 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
             })}
             <Pressable
               onPress={() => setMode(mode === "chooser" ? "browse" : "chooser")}
-              style={{
-                paddingHorizontal: 11,
-                paddingVertical: 9,
-                borderBottomWidth: 2,
-                borderBottomColor: mode === "chooser" ? tokens.accent : "transparent",
-              }}
+              accessibilityRole="button"
+              accessibilityLabel="Add view"
+              style={({ pressed }) => ({
+                marginLeft: 2,
+                width: 28,
+                height: 28,
+                borderRadius: 7,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: mode === "chooser" ? tokens.rowSelected : "transparent",
+                cursor: "pointer",
+                opacity: pressed ? 0.7 : 1,
+              })}
             >
-              <Text style={{ color: mode === "chooser" ? tokens.ink : tokens.muted, fontSize: 14 }}>+</Text>
+              <Text style={{ color: mode === "chooser" ? tokens.accent : tokens.muted, fontSize: 16, lineHeight: 18 }}>
+                +
+              </Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -619,6 +684,7 @@ export function KubernetesSurface({ theme, layout }: PluginSurfaceProps) {
             <DockTabStrip
               tabs={dockTabs}
               activeId={activeDockId}
+              collapsed={dockCollapsed}
               tokens={tokens}
               onSelect={(id) => {
                 setActiveDockId(id);
@@ -677,21 +743,57 @@ function OverviewPane({
   const present = PHASE_ORDER.filter((phase) => overview.phases[phase] > 0);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: compact ? 12 : 18, gap: 14 }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
-        <Card tokens={tokens} style={{ flexGrow: 1, flexBasis: 220 }}>
-          <Text style={{ color: tokens.muted, fontSize: 11 }}>
-            Replica availability · {overview.namespace ?? "all namespaces"}
-          </Text>
-          <Text style={{ color: tone, fontSize: compact ? 46 : 54, fontWeight: "600" }}>
+    <ScrollView contentContainerStyle={{ padding: compact ? 12 : 16, gap: 12 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <Card
+          tokens={tokens}
+          style={{ flexGrow: 1, flexBasis: 240, minWidth: 220, justifyContent: "space-between", gap: 10 }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text
+              style={{
+                color: tokens.muted,
+                fontSize: 10,
+                fontWeight: "700",
+                letterSpacing: 0.8,
+                textTransform: "uppercase",
+                flex: 1,
+              }}
+            >
+              Replica availability
+            </Text>
+            <Text style={{ color: tokens.muted, fontSize: 11 }}>{overview.namespace ?? "all namespaces"}</Text>
+          </View>
+          <Text
+            style={{
+              color: tone,
+              fontSize: compact ? 44 : 52,
+              fontWeight: "700",
+              letterSpacing: -1.2,
+              lineHeight: compact ? 48 : 56,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
             {availability === null ? "—" : `${Math.round(availability * 100)}%`}
           </Text>
-          <Text style={{ color: tokens.muted, fontSize: 12 }}>
-            {overview.summary.readyReplicas} of {overview.summary.desiredReplicas} replicas ready
-          </Text>
+          <View style={{ gap: 6 }}>
+            <Meter ratio={availability ?? 0} color={tone} height={6} />
+            <Text style={{ color: tokens.muted, fontSize: 12 }}>
+              {overview.summary.readyReplicas} of {overview.summary.desiredReplicas} replicas ready
+            </Text>
+          </View>
         </Card>
 
-        <View style={{ flexGrow: 3, flexBasis: 300, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        <View
+          style={{
+            flexGrow: 3,
+            flexBasis: 320,
+            flexDirection: "row",
+            flexWrap: "wrap",
+            gap: 8,
+            alignContent: "flex-start",
+          }}
+        >
           <StatTile label="Workloads" value={String(overview.summary.workloads)} tokens={tokens} />
           <StatTile
             label="Degraded"
@@ -716,13 +818,18 @@ function OverviewPane({
         </View>
       </View>
 
-      <Card tokens={tokens}>
-        <Text style={{ color: tokens.ink, fontSize: 13, fontWeight: "600" }}>Pods by phase</Text>
+      <Card tokens={tokens} style={{ paddingVertical: 14, gap: 11 }}>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Text style={{ color: tokens.ink, fontSize: 13, fontWeight: "600", flex: 1 }}>Pods by phase</Text>
+          <Text style={{ color: tokens.muted, fontSize: 11, fontVariant: ["tabular-nums"] }}>
+            {overview.summary.pods} pods
+          </Text>
+        </View>
         <View
           style={{
             flexDirection: "row",
             height: 10,
-            borderRadius: 4,
+            borderRadius: 999,
             overflow: "hidden",
             backgroundColor: withAlpha(tokens.ink, 0.08),
             gap: 2,
@@ -735,17 +842,16 @@ function OverviewPane({
                 flexGrow: overview.phases[phase],
                 flexBasis: 0,
                 backgroundColor: PHASE_STYLE[phase].color,
-                borderRadius: 4,
               }}
             />
           ))}
         </View>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
           {(present.length > 0 ? present : PHASE_ORDER.slice(0, 1)).map((phase) => (
             <View key={phase} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
               <Text style={{ color: PHASE_STYLE[phase].color, fontSize: 10 }}>{PHASE_STYLE[phase].glyph}</Text>
-              <Text style={{ color: tokens.muted, fontSize: 11 }}>{PHASE_STYLE[phase].label}</Text>
-              <Text style={{ color: tokens.ink, fontSize: 11, fontVariant: ["tabular-nums"] }}>
+              <Text style={{ color: tokens.muted, fontSize: 12 }}>{PHASE_STYLE[phase].label}</Text>
+              <Text style={{ color: tokens.ink, fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
                 {overview.phases[phase]}
               </Text>
             </View>
@@ -754,28 +860,35 @@ function OverviewPane({
       </Card>
 
       {overview.nodes.length > 0 ? (
-        <Card tokens={tokens}>
-          <Text style={{ color: tokens.ink, fontSize: 13, fontWeight: "600" }}>Node pressure</Text>
-          {overview.nodes.map((node) => {
-            const cpuRatio = node.cpuCapacityMilli && node.cpuMilli ? node.cpuMilli / node.cpuCapacityMilli : 0;
-            const memRatio =
-              node.memoryCapacityBytes && node.memoryBytes ? node.memoryBytes / node.memoryCapacityBytes : 0;
-            const worst = Math.max(cpuRatio, memRatio);
-            const nodeTone = worst > 0.9 ? STATUS.critical : worst > 0.75 ? STATUS.serious : STATUS.good;
-            return (
-              <View key={node.key} style={{ gap: 4 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-                  <Text style={{ color: tokens.muted, fontSize: 11, flex: 1 }} numberOfLines={1}>
-                    {node.name}
-                  </Text>
-                  <Text style={{ color: tokens.muted, fontSize: 11, fontVariant: ["tabular-nums"] }}>
-                    cpu {Math.round(cpuRatio * 100)}% · mem {Math.round(memRatio * 100)}%
-                  </Text>
+        <Card tokens={tokens} style={{ paddingVertical: 14, gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <Text style={{ color: tokens.ink, fontSize: 13, fontWeight: "600", flex: 1 }}>Node pressure</Text>
+            <Text style={{ color: tokens.muted, fontSize: 11 }}>
+              {overview.nodes.length} node{overview.nodes.length === 1 ? "" : "s"}
+            </Text>
+          </View>
+          <View style={{ gap: 10 }}>
+            {overview.nodes.map((node) => {
+              const cpuRatio = node.cpuCapacityMilli && node.cpuMilli ? node.cpuMilli / node.cpuCapacityMilli : 0;
+              const memRatio =
+                node.memoryCapacityBytes && node.memoryBytes ? node.memoryBytes / node.memoryCapacityBytes : 0;
+              const worst = Math.max(cpuRatio, memRatio);
+              const nodeTone = worst > 0.9 ? STATUS.critical : worst > 0.75 ? STATUS.serious : STATUS.good;
+              return (
+                <View key={node.key} style={{ gap: 5 }}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                    <Text style={{ color: tokens.ink, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                      {node.name}
+                    </Text>
+                    <Text style={{ color: tokens.muted, fontSize: 11, fontVariant: ["tabular-nums"] }}>
+                      CPU {Math.round(cpuRatio * 100)}% · Memory {Math.round(memRatio * 100)}%
+                    </Text>
+                  </View>
+                  <Meter ratio={worst} color={nodeTone} height={6} />
                 </View>
-                <Meter ratio={worst} color={nodeTone} />
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
         </Card>
       ) : null}
 

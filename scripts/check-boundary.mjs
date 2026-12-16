@@ -75,12 +75,17 @@ const entry = await readFile("index.client.tsx", "utf8");
 
 const KINDS = [
   { call: "addSlashCommand", key: "name" },
+  { call: "addScreen", key: "id" },
+  { call: "addSidebarHeaderItem", key: "id" },
+  { call: "addSidebarFooterItem", key: "id" },
   { call: "addSidebarItem", key: "id" },
   { call: "addCommandCenterItem", key: "id" },
-  { call: "addWorkspacePanel", key: "id" },
-  { call: "addAttachmentSource", key: "id" },
+  { call: "addAction", key: "id" },
   { call: "addSettingsScreen", key: "id" },
   { call: "addTheme", key: "id" },
+  { call: "addWorkspacePanel", key: "id" },
+  { call: "addAgentPanel", key: "id" },
+  { call: "addAttachmentSource", key: "id" },
   { call: "addComposerPill", key: "id" },
 ];
 

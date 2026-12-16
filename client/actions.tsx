@@ -131,13 +131,13 @@ function ActionCard({
             {result.ok ? "●" : "■"} {result.line}
           </Text>
           {result.command ? (
-            <Text selectable style={{ color: tokens.muted, fontSize: 10, fontFamily: tokens.mono }}>
+            <Text selectable style={{ color: tokens.muted, fontSize: 11, fontFamily: tokens.mono }}>
               {result.command}
             </Text>
           ) : null}
         </View>
       ) : (
-        <Text style={{ color: tokens.muted, fontSize: 10, fontFamily: tokens.mono }} numberOfLines={2}>
+        <Text style={{ color: tokens.muted, fontSize: 11, fontFamily: tokens.mono }} numberOfLines={2}>
           {action.command}
         </Text>
       )}
@@ -194,7 +194,7 @@ export function ActionsPane({
           <Text selectable style={{ color: tokens.ink, fontSize: 11, fontFamily: tokens.mono }}>
             {EXAMPLE}
           </Text>
-          <Text style={{ color: tokens.muted, fontSize: 10 }}>
+          <Text style={{ color: tokens.muted, fontSize: 11 }}>
             Placeholders: {"{name}"}, {"{namespace}"}, {"{timestamp}"}, {"{isoTime}"}. Commands run without a shell, using
             the command bar's allowlist. Optional: target.namespace, target.labelSelector, environments.
           </Text>

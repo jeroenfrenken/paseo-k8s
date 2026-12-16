@@ -1,19 +1,34 @@
-import type { PluginClientContext } from "@getpaseo/plugin/client";
+import type { PluginClientContext, PluginSidebarItemProps } from "@getpaseo/plugin/client";
+import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { searchClusterAttachments } from "./shared/contracts";
 import { KubernetesSurface } from "./client/main";
 
-const SURFACE_ID = "kubernetes";
+const SCREEN_ID = "kubernetes";
+
+function KubernetesSidebarItem({ currentScreen, openScreen }: PluginSidebarItemProps) {
+  return (
+    <SidebarRow
+      icon="Boxes"
+      label="Kubernetes"
+      active={currentScreen?.screenId === SCREEN_ID}
+      onPress={() => openScreen({ screenId: SCREEN_ID })}
+    />
+  );
+}
 
 export default function contribute(client: PluginClientContext) {
   // Every add* call returns its own remover, so cleanup is just calling them.
   const removers = [
-    client.addSurface(SURFACE_ID, KubernetesSurface),
+    client.addScreen({
+      id: SCREEN_ID,
+      title: "Kubernetes",
+      Component: KubernetesSurface,
+    }),
 
-    client.addSidebarItem({
+    client.addSidebarHeaderItem({
       id: "kubernetes",
       title: "Kubernetes",
-      icon: "Boxes",
-      surface: SURFACE_ID,
+      Component: KubernetesSidebarItem,
     }),
 
     client.addAttachmentSource({
@@ -31,8 +46,8 @@ export default function contribute(client: PluginClientContext) {
       icon: "Boxes",
       keywords: ["k8s", "kubernetes", "cluster", "pods", "deployments", "staging", "production"],
       context: "global",
-      onSelect({ openSurface }) {
-        openSurface(SURFACE_ID);
+      onSelect({ openScreen }) {
+        openScreen({ screenId: SCREEN_ID });
       },
     }),
 
@@ -42,8 +57,8 @@ export default function contribute(client: PluginClientContext) {
       icon: "Boxes",
       keywords: ["k8s", "kubernetes", "cluster", "pods", "deployments"],
       context: "workspace",
-      onSelect({ openSurface }) {
-        openSurface(SURFACE_ID);
+      onSelect({ openScreen }) {
+        openScreen({ screenId: SCREEN_ID });
       },
     }),
   ];

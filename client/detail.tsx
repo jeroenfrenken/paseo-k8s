@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import type { ClusterEvent, ClusterNode, Overview, Pod, Workload } from "../shared/contracts";
 import {
   formatAge,
@@ -10,8 +10,7 @@ import {
   STATUS,
   type Tokens,
 } from "./theme";
-import { Pressable } from "react-native";
-import { Button, Meter, StatTile } from "./ui";
+import { Button, IconButton, Meter, SectionLabel, StatTile } from "./ui";
 import { LaunchAgentPanel } from "./launch";
 import type { EnvironmentId } from "../shared/contracts";
 
@@ -37,8 +36,8 @@ export function resolveSelection(overview: Overview, key: string | null): Select
 function Property({ label, value, tokens }: { label: string; value: string; tokens: Tokens }) {
   return (
     <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
-      <Text style={{ color: tokens.muted, fontSize: 11, width: 92 }}>{label}</Text>
-      <Text style={{ color: tokens.ink, fontSize: 11, flex: 1 }} selectable>
+      <Text style={{ color: tokens.muted, fontSize: 11, width: 84, lineHeight: 17 }}>{label}</Text>
+      <Text style={{ color: tokens.ink, fontSize: 12, flex: 1, lineHeight: 17 }} selectable>
         {value}
       </Text>
     </View>
@@ -47,7 +46,18 @@ function Property({ label, value, tokens }: { label: string; value: string; toke
 
 function SectionTitle({ title, tokens }: { title: string; tokens: Tokens }) {
   return (
-    <Text style={{ color: tokens.ink, fontSize: 12, fontWeight: "600", marginTop: 4 }}>{title}</Text>
+    <View style={{ marginTop: 2 }}>
+      <SectionLabel text={title} tokens={tokens} />
+    </View>
+  );
+}
+
+function Properties({ children, title, tokens }: { children: ReactNode; title: string; tokens: Tokens }) {
+  return (
+    <View style={{ gap: 7 }}>
+      <SectionTitle title={title} tokens={tokens} />
+      {children}
+    </View>
   );
 }
 
@@ -119,25 +129,26 @@ export function DetailDrawer({
           flexDirection: "row",
           alignItems: "flex-start",
           gap: 8,
-          padding: 12,
+          paddingHorizontal: 12,
+          paddingVertical: 11,
           borderBottomWidth: 1,
           borderBottomColor: tokens.border,
         }}
       >
         {onBack ? <Button label="‹ Back" tokens={tokens} onPress={onBack} /> : null}
-        <Text style={{ color: header.health.color, fontSize: 11, paddingTop: 3 }}>{header.health.glyph}</Text>
+        <Text style={{ color: header.health.color, fontSize: 12, lineHeight: 18, paddingTop: 1 }}>{header.health.glyph}</Text>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: tokens.ink, fontSize: 13, fontWeight: "600" }} numberOfLines={2}>
+          <Text style={{ color: tokens.ink, fontSize: 14, fontWeight: "600", lineHeight: 18 }} numberOfLines={2}>
             {header.title}
           </Text>
           <Text style={{ color: tokens.muted, fontSize: 11 }}>
             {header.subtitle} · {header.health.label}
           </Text>
         </View>
-        <Button label="Close" tokens={tokens} onPress={onClose} />
+        <IconButton glyph="×" tokens={tokens} onPress={onClose} accessibilityLabel="Close" />
       </View>
 
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 10 }}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 14, paddingBottom: 20 }}>
         {askable ? (
           asking ? (
             <LaunchAgentPanel
@@ -150,7 +161,13 @@ export function DetailDrawer({
             />
           ) : (
             <View style={{ flexDirection: "row" }}>
-              <Button label="✦ Ask an agent" tone="primary" tokens={tokens} onPress={() => setAsking(true)} />
+              <Button
+                label="✦ Ask an agent"
+                tone="primary"
+                tokens={tokens}
+                onPress={() => setAsking(true)}
+                style={{ flex: 1 }}
+              />
             </View>
           )
         ) : null}
@@ -209,61 +226,86 @@ function WorkloadDetail({
 
   return (
     <>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <StatTile label="Ready" value={`${workload.ready}/${workload.desired}`} tokens={tokens} compact />
-        <StatTile label="CPU" value={formatCpu(workload.cpuMilli)} tokens={tokens} compact />
-        <StatTile label="Memory" value={formatMemory(workload.memoryBytes)} tokens={tokens} compact />
-        <StatTile
-          label="Restarts"
-          value={String(workload.restarts)}
-          tone={workload.restarts > 0 ? STATUS.serious : undefined}
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <StatTile label="Ready" value={`${workload.ready}/${workload.desired}`} tokens={tokens} compact />
+          <StatTile label="CPU" value={formatCpu(workload.cpuMilli)} tokens={tokens} compact />
+          <StatTile label="Memory" value={formatMemory(workload.memoryBytes)} tokens={tokens} compact />
+          <StatTile
+            label="Restarts"
+            value={String(workload.restarts)}
+            tone={workload.restarts > 0 ? STATUS.serious : undefined}
+            tokens={tokens}
+            compact
+          />
+        </View>
+        <Meter ratio={ratio} color={health.color} height={6} />
+        {workload.message ? (
+          <Text style={{ color: STATUS.serious, fontSize: 12, lineHeight: 17 }}>◆ {workload.message}</Text>
+        ) : null}
+      </View>
+
+      <Properties title="Properties" tokens={tokens}>
+        <Property label="Kind" value={workload.kind} tokens={tokens} />
+        <Property label="Namespace" value={workload.namespace} tokens={tokens} />
+        <Property
+          label="Replicas"
+          value={`${workload.desired} desired · ${workload.updated} updated · ${workload.available} available`}
           tokens={tokens}
-          compact
         />
+        <Property label="Created" value={`${formatAge(workload.createdAt)} ago`} tokens={tokens} />
+        <Property label="Images" value={workload.images.map(shortImage).join("\n") || "—"} tokens={tokens} />
+      </Properties>
+
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <SectionTitle title={`Pods (${pods.length})`} tokens={tokens} />
+          {pods.length > 0 ? (
+            <Button label="Show in Pods tab" tokens={tokens} onPress={() => onShowPods(workload)} />
+          ) : null}
+        </View>
+        {pods.length === 0 ? (
+          <Text style={{ color: tokens.muted, fontSize: 12 }}>No pods currently match this workload.</Text>
+        ) : (
+          pods.map((pod) => {
+            const podHealth = HEALTH_STYLE[pod.health];
+            return (
+              <View key={pod.key} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Pressable
+                  onPress={() => onSelect(pod.key)}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 7,
+                    cursor: "pointer",
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                  accessibilityRole="link"
+                >
+                  <Text style={{ color: podHealth.color, fontSize: 10 }}>{podHealth.glyph}</Text>
+                  <Text style={{ color: tokens.accent, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                    {pod.name}
+                  </Text>
+                  <Text style={{ color: tokens.muted, fontSize: 11, fontVariant: ["tabular-nums"] }}>
+                    {pod.readyContainers}/{pod.totalContainers} · ↻{pod.restarts}
+                  </Text>
+                </Pressable>
+                <Button label="Logs" tokens={tokens} onPress={() => onOpenLogs(pod)} />
+              </View>
+            );
+          })
+        )}
       </View>
-      <Meter ratio={ratio} color={health.color} height={8} />
 
-      {workload.message ? <Text style={{ color: STATUS.serious, fontSize: 11 }}>◆ {workload.message}</Text> : null}
-
-      <SectionTitle title="Properties" tokens={tokens} />
-      <Property label="Kind" value={workload.kind} tokens={tokens} />
-      <Property label="Namespace" value={workload.namespace} tokens={tokens} />
-      <Property label="Replicas" value={`${workload.desired} desired · ${workload.updated} updated · ${workload.available} available`} tokens={tokens} />
-      <Property label="Created" value={`${formatAge(workload.createdAt)} ago`} tokens={tokens} />
-      <Property label="Images" value={workload.images.map(shortImage).join("\n") || "—"} tokens={tokens} />
-
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <SectionTitle title={`Pods (${pods.length})`} tokens={tokens} />
-        {pods.length > 0 ? <Button label="Show in Pods tab" tokens={tokens} onPress={() => onShowPods(workload)} /> : null}
-      </View>
-      {pods.map((pod) => {
-        const podHealth = HEALTH_STYLE[pod.health];
-        return (
-          <View key={pod.key} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Pressable
-              onPress={() => onSelect(pod.key)}
-              style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}
-              accessibilityRole="link"
-            >
-              <Text style={{ color: podHealth.color, fontSize: 9 }}>{podHealth.glyph}</Text>
-              <Text style={{ color: tokens.accent, fontSize: 11, flex: 1 }} numberOfLines={1}>
-                {pod.name}
-              </Text>
-              <Text style={{ color: tokens.muted, fontSize: 10, fontVariant: ["tabular-nums"] }}>
-                {pod.readyContainers}/{pod.totalContainers} · ↻{pod.restarts}
-              </Text>
-            </Pressable>
-            <Button label="Logs" tokens={tokens} onPress={() => onOpenLogs(pod)} />
-          </View>
-        );
-      })}
-
-      <SectionTitle title="Run" tokens={tokens} />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Button label="describe" tokens={tokens} onPress={() => onRunCommand(`kubectl describe ${target} ${flag}`)} />
-        <Button label="get -o yaml" tokens={tokens} onPress={() => onRunCommand(`kubectl get ${target} ${flag} -o yaml`)} />
-        <Button label="rollout status" tokens={tokens} onPress={() => onRunCommand(`kubectl rollout status ${target} ${flag}`)} />
-        <Button label="events" tokens={tokens} onPress={() => onRunCommand(`kubectl events ${flag} --for ${target}`)} />
+      <View style={{ gap: 8 }}>
+        <SectionTitle title="Run" tokens={tokens} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <Button label="describe" tokens={tokens} onPress={() => onRunCommand(`kubectl describe ${target} ${flag}`)} />
+          <Button label="get -o yaml" tokens={tokens} onPress={() => onRunCommand(`kubectl get ${target} ${flag} -o yaml`)} />
+          <Button label="rollout status" tokens={tokens} onPress={() => onRunCommand(`kubectl rollout status ${target} ${flag}`)} />
+          <Button label="events" tokens={tokens} onPress={() => onRunCommand(`kubectl events ${flag} --for ${target}`)} />
+        </View>
       </View>
     </>
   );
@@ -300,29 +342,36 @@ function PodDetail({
         />
       </View>
 
-      <SectionTitle title="Properties" tokens={tokens} />
-      <Property label="Phase" value={pod.reason ? `${pod.phase} · ${pod.reason}` : pod.phase} tokens={tokens} />
-      <Property label="Namespace" value={pod.namespace} tokens={tokens} />
-      {owner ? (
-        <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
-          <Text style={{ color: tokens.muted, fontSize: 11, width: 92 }}>Owner</Text>
-          <Pressable onPress={() => onSelect(owner.key)} style={{ flex: 1 }} accessibilityRole="link">
-            <Text style={{ color: tokens.accent, fontSize: 11 }}>
-              {owner.kind}/{owner.name}
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
-      <Property label="Node" value={pod.node ?? "—"} tokens={tokens} />
-      <Property label="Containers" value={pod.containerNames.join(", ") || "—"} tokens={tokens} />
-      <Property label="Created" value={`${formatAge(pod.createdAt)} ago`} tokens={tokens} />
+      <Properties title="Properties" tokens={tokens}>
+        <Property label="Phase" value={pod.reason ? `${pod.phase} · ${pod.reason}` : pod.phase} tokens={tokens} />
+        <Property label="Namespace" value={pod.namespace} tokens={tokens} />
+        {owner ? (
+          <View style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+            <Text style={{ color: tokens.muted, fontSize: 11, width: 84, lineHeight: 17 }}>Owner</Text>
+            <Pressable
+              onPress={() => onSelect(owner.key)}
+              style={{ flex: 1, cursor: "pointer" }}
+              accessibilityRole="link"
+            >
+              <Text style={{ color: tokens.accent, fontSize: 12, lineHeight: 17 }}>
+                {owner.kind}/{owner.name}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <Property label="Node" value={pod.node ?? "—"} tokens={tokens} />
+        <Property label="Containers" value={pod.containerNames.join(", ") || "—"} tokens={tokens} />
+        <Property label="Created" value={`${formatAge(pod.createdAt)} ago`} tokens={tokens} />
+      </Properties>
 
-      <SectionTitle title="Actions" tokens={tokens} />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Button label="View logs" tone="primary" tokens={tokens} onPress={() => onOpenLogs(pod)} />
-        <Button label="describe" tokens={tokens} onPress={() => onRunCommand(`kubectl describe pod/${pod.name} ${flag}`)} />
-        <Button label="get -o yaml" tokens={tokens} onPress={() => onRunCommand(`kubectl get pod/${pod.name} ${flag} -o yaml`)} />
-        <Button label="top" tokens={tokens} onPress={() => onRunCommand(`kubectl top pod ${pod.name} ${flag} --containers`)} />
+      <View style={{ gap: 8 }}>
+        <SectionTitle title="Actions" tokens={tokens} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <Button label="View logs" tone="primary" tokens={tokens} onPress={() => onOpenLogs(pod)} />
+          <Button label="describe" tokens={tokens} onPress={() => onRunCommand(`kubectl describe pod/${pod.name} ${flag}`)} />
+          <Button label="get -o yaml" tokens={tokens} onPress={() => onRunCommand(`kubectl get pod/${pod.name} ${flag} -o yaml`)} />
+          <Button label="top" tokens={tokens} onPress={() => onRunCommand(`kubectl top pod ${pod.name} ${flag} --containers`)} />
+        </View>
       </View>
     </>
   );
@@ -344,44 +393,49 @@ function NodeDetail({
 
   return (
     <>
-      <View style={{ gap: 4 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: tokens.muted, fontSize: 11 }}>CPU</Text>
-          <Text style={{ color: tokens.ink, fontSize: 11, fontVariant: ["tabular-nums"] }}>
-            {formatCpu(node.cpuMilli)} / {formatCpu(node.cpuCapacityMilli)} ({Math.round(cpuRatio * 100)}%)
-          </Text>
+      <View style={{ gap: 10 }}>
+        <View style={{ gap: 5 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <Text style={{ color: tokens.muted, fontSize: 11 }}>CPU</Text>
+            <Text style={{ color: tokens.ink, fontSize: 11, fontVariant: ["tabular-nums"] }}>
+              {formatCpu(node.cpuMilli)} / {formatCpu(node.cpuCapacityMilli)} ({Math.round(cpuRatio * 100)}%)
+            </Text>
+          </View>
+          <Meter ratio={cpuRatio} color={tone(cpuRatio)} height={6} />
         </View>
-        <Meter ratio={cpuRatio} color={tone(cpuRatio)} height={8} />
-      </View>
-      <View style={{ gap: 4 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Text style={{ color: tokens.muted, fontSize: 11 }}>Memory</Text>
-          <Text style={{ color: tokens.ink, fontSize: 11, fontVariant: ["tabular-nums"] }}>
-            {formatMemory(node.memoryBytes)} / {formatMemory(node.memoryCapacityBytes)} ({Math.round(memRatio * 100)}%)
-          </Text>
+        <View style={{ gap: 5 }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <Text style={{ color: tokens.muted, fontSize: 11 }}>Memory</Text>
+            <Text style={{ color: tokens.ink, fontSize: 11, fontVariant: ["tabular-nums"] }}>
+              {formatMemory(node.memoryBytes)} / {formatMemory(node.memoryCapacityBytes)} ({Math.round(memRatio * 100)}%)
+            </Text>
+          </View>
+          <Meter ratio={memRatio} color={tone(memRatio)} height={6} />
         </View>
-        <Meter ratio={memRatio} color={tone(memRatio)} height={8} />
       </View>
 
-      <SectionTitle title="Properties" tokens={tokens} />
-      <Property label="Status" value={node.ready ? (node.schedulable ? "Ready" : "Ready, cordoned") : "NotReady"} tokens={tokens} />
-      <Property label="Roles" value={node.roles.join(", ")} tokens={tokens} />
-      <Property label="Kubelet" value={node.kubeletVersion ?? "—"} tokens={tokens} />
-      <Property label="Pods" value={String(node.podCount)} tokens={tokens} />
-      <Property label="Created" value={`${formatAge(node.createdAt)} ago`} tokens={tokens} />
-      {node.conditions.length > 0 ? (
-        <Property label="Conditions" value={node.conditions.join(", ")} tokens={tokens} />
-      ) : null}
+      <Properties title="Properties" tokens={tokens}>
+        <Property label="Status" value={node.ready ? (node.schedulable ? "Ready" : "Ready, cordoned") : "NotReady"} tokens={tokens} />
+        <Property label="Roles" value={node.roles.join(", ")} tokens={tokens} />
+        <Property label="Kubelet" value={node.kubeletVersion ?? "—"} tokens={tokens} />
+        <Property label="Pods" value={String(node.podCount)} tokens={tokens} />
+        <Property label="Created" value={`${formatAge(node.createdAt)} ago`} tokens={tokens} />
+        {node.conditions.length > 0 ? (
+          <Property label="Conditions" value={node.conditions.join(", ")} tokens={tokens} />
+        ) : null}
+      </Properties>
 
-      <SectionTitle title="Run" tokens={tokens} />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-        <Button label="describe" tokens={tokens} onPress={() => onRunCommand(`kubectl describe node/${node.name}`)} />
-        <Button label="top" tokens={tokens} onPress={() => onRunCommand(`kubectl top node ${node.name}`)} />
-        <Button
-          label="pods here"
-          tokens={tokens}
-          onPress={() => onRunCommand(`kubectl get pods -A --field-selector spec.nodeName=${node.name}`)}
-        />
+      <View style={{ gap: 8 }}>
+        <SectionTitle title="Run" tokens={tokens} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          <Button label="describe" tokens={tokens} onPress={() => onRunCommand(`kubectl describe node/${node.name}`)} />
+          <Button label="top" tokens={tokens} onPress={() => onRunCommand(`kubectl top node ${node.name}`)} />
+          <Button
+            label="pods here"
+            tokens={tokens}
+            onPress={() => onRunCommand(`kubectl get pods -A --field-selector spec.nodeName=${node.name}`)}
+          />
+        </View>
       </View>
     </>
   );
@@ -390,16 +444,19 @@ function NodeDetail({
 function EventDetail({ event, tokens }: { event: ClusterEvent; tokens: Tokens }) {
   return (
     <>
-      <SectionTitle title="Properties" tokens={tokens} />
-      <Property label="Type" value={event.type} tokens={tokens} />
-      <Property label="Object" value={event.object} tokens={tokens} />
-      <Property label="Namespace" value={event.namespace || "—"} tokens={tokens} />
-      <Property label="Count" value={String(event.count)} tokens={tokens} />
-      <Property label="Last seen" value={`${formatAge(event.lastSeen)} ago`} tokens={tokens} />
-      <SectionTitle title="Message" tokens={tokens} />
-      <Text style={{ color: tokens.ink, fontSize: 11 }} selectable>
-        {event.message}
-      </Text>
+      <Properties title="Properties" tokens={tokens}>
+        <Property label="Type" value={event.type} tokens={tokens} />
+        <Property label="Object" value={event.object} tokens={tokens} />
+        <Property label="Namespace" value={event.namespace || "—"} tokens={tokens} />
+        <Property label="Count" value={String(event.count)} tokens={tokens} />
+        <Property label="Last seen" value={`${formatAge(event.lastSeen)} ago`} tokens={tokens} />
+      </Properties>
+      <View style={{ gap: 7 }}>
+        <SectionTitle title="Message" tokens={tokens} />
+        <Text style={{ color: tokens.ink, fontSize: 12, lineHeight: 18 }} selectable>
+          {event.message}
+        </Text>
+      </View>
     </>
   );
 }

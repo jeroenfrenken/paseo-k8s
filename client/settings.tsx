@@ -14,7 +14,7 @@ import {
   type Settings,
 } from "../shared/contracts";
 import { errorMessage, STATUS, withAlpha, type Tokens } from "./theme";
-import { Banner, Button, Dropdown, FieldRow, SectionLabel, TextField, Toggle } from "./ui";
+import { Banner, Button, Dropdown, FieldRow, SectionLabel, TextField, Toggle, useHover } from "./ui";
 import { ToolChecklist } from "./chooser";
 
 type SectionId = "clusters" | "commands" | "gitops" | "storage";
@@ -86,10 +86,26 @@ function ClusterEditor({
         backgroundColor: tokens.raised,
       }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <Text style={{ color: environment.isProduction ? STATUS.critical : STATUS.good, fontSize: 10 }}>●</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+        <Text style={{ color: environment.isProduction ? STATUS.critical : STATUS.good, fontSize: 11 }}>●</Text>
         <Text style={{ color: tokens.ink, fontSize: 14, fontWeight: "600", flex: 1 }}>{environment.label}</Text>
-        <Text style={{ color: tokens.muted, fontSize: 10, fontFamily: tokens.mono }}>{environment.id}</Text>
+        {environment.isProduction ? (
+          <View
+            style={{
+              paddingHorizontal: 7,
+              paddingVertical: 3,
+              borderRadius: 6,
+              borderWidth: 1,
+              borderColor: withAlpha(STATUS.critical, 0.35),
+              backgroundColor: withAlpha(STATUS.critical, 0.1),
+            }}
+          >
+            <Text style={{ color: STATUS.critical, fontSize: 9.5, fontWeight: "700", letterSpacing: 0.7 }}>
+              PRODUCTION
+            </Text>
+          </View>
+        ) : null}
+        <Text style={{ color: tokens.muted, fontSize: 11, fontFamily: tokens.mono }}>{environment.id}</Text>
         {confirming ? (
           <>
             <Button label="Really remove" tone="danger" tokens={tokens} onPress={onRemove} />
@@ -204,18 +220,58 @@ function ModeChoice({
         const active = mode.value === value;
         const danger = mode.value === "bash";
         return (
-          <Pressable
+          <ModeOption
             key={mode.value}
-            onPress={() => onChange(mode.value)}
-            style={{
+            mode={mode}
+            active={active}
+            danger={danger}
+            onClick={() => onChange(mode.value)}
+            allowlist={allowlist}
+            tokens={tokens}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+function ModeOption({
+  mode,
+  active,
+  danger,
+  onClick,
+  allowlist,
+  tokens,
+}: {
+  mode: (typeof MODES)[number];
+  active: boolean;
+  danger: boolean;
+  onClick: () => void;
+  allowlist: string[];
+  tokens: Tokens;
+}) {
+  const [hovered, hoverProps] = useHover();
+  return (
+          <Pressable
+            onPress={onClick}
+            {...hoverProps}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => ({
               flexDirection: "row",
               gap: 10,
               padding: 12,
               borderRadius: 9,
               borderWidth: active ? 2 : 1,
-              borderColor: active ? (danger ? STATUS.warning : tokens.accent) : tokens.border,
-              backgroundColor: active ? withAlpha(danger ? STATUS.warning : tokens.accent, 0.07) : "transparent",
-            }}
+              borderColor: active ? (danger ? STATUS.warning : tokens.accent) : hovered ? withAlpha(tokens.ink, 0.24) : tokens.border,
+              backgroundColor: active
+                ? withAlpha(danger ? STATUS.warning : tokens.accent, 0.07)
+                : hovered
+                  ? tokens.rowHover
+                  : "transparent",
+              cursor: "pointer",
+              opacity: pressed ? 0.78 : 1,
+            })}
           >
             <View
               style={{
@@ -249,9 +305,67 @@ function ModeChoice({
               <Text style={{ color: tokens.muted, fontSize: 11 }}>{mode.detail(allowlist)}</Text>
             </View>
           </Pressable>
-        );
+  );
+}
+
+function SidebarItem({
+  entry,
+  active,
+  compact,
+  tokens,
+  onPress,
+}: {
+  entry: (typeof SECTIONS)[number];
+  active: boolean;
+  compact: boolean;
+  tokens: Tokens;
+  onPress: () => void;
+}) {
+  const [hovered, hoverProps] = useHover();
+  return (
+    <Pressable
+      onPress={onPress}
+      {...hoverProps}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: compact ? "center" : "flex-start",
+        gap: 8,
+        paddingHorizontal: 10,
+        paddingVertical: compact ? 6 : 9,
+        borderRadius: 8,
+        borderWidth: compact ? 1 : 0,
+        borderColor: active ? tokens.accent : hovered ? withAlpha(tokens.ink, 0.2) : tokens.border,
+        backgroundColor: active
+          ? compact
+            ? tokens.accent
+            : tokens.rowSelected
+          : hovered
+            ? tokens.rowHover
+            : "transparent",
+        cursor: "pointer",
+        opacity: pressed ? 0.78 : 1,
       })}
-    </View>
+    >
+      <Text style={{ color: active && compact ? tokens.accentInk : active ? tokens.accent : tokens.muted, fontSize: 12 }}>
+        {entry.glyph}
+      </Text>
+      <View style={{ flex: compact ? 0 : 1 }}>
+        <Text
+          style={{
+            color: active && compact ? tokens.accentInk : tokens.ink,
+            fontSize: 12,
+            fontWeight: active ? "600" : "400",
+          }}
+        >
+          {entry.title}
+        </Text>
+        {!compact ? (
+          <Text style={{ color: tokens.muted, fontSize: 11, marginTop: 2 }}>{entry.blurb}</Text>
+        ) : null}
+      </View>
+    </Pressable>
   );
 }
 
@@ -389,44 +503,16 @@ export function SettingsScreen({
       }
     >
       {!compact ? <SectionLabel text="Settings" tokens={tokens} style={{ paddingHorizontal: 8, paddingBottom: 8 }} /> : null}
-      {SECTIONS.map((entry) => {
-        const active = entry.id === section;
-        return (
-          <Pressable
-            key={entry.id}
-            onPress={() => setSection(entry.id)}
-            style={{
-              flexDirection: "row",
-              alignItems: compact ? "center" : "flex-start",
-              gap: 8,
-              paddingHorizontal: 10,
-              paddingVertical: compact ? 6 : 9,
-              borderRadius: 8,
-              borderWidth: compact ? 1 : 0,
-              borderColor: active ? tokens.accent : tokens.border,
-              backgroundColor: active ? (compact ? tokens.accent : tokens.rowSelected) : "transparent",
-            }}
-          >
-            <Text style={{ color: active && compact ? tokens.accentInk : tokens.muted, fontSize: 11 }}>
-              {entry.glyph}
-            </Text>
-            <View style={{ flex: compact ? 0 : 1 }}>
-              <Text
-                style={{
-                  color: active && compact ? tokens.accentInk : tokens.ink,
-                  fontSize: 12,
-                  fontWeight: active ? "600" : "400",
-                }}
-              >
-                {entry.title}
-              </Text>
-              {!compact ? (
-                <Text style={{ color: tokens.muted, fontSize: 10, marginTop: 2 }}>{entry.blurb}</Text>
-              ) : null}
-            </View>
-          </Pressable>
-        );
-      })}
+      {SECTIONS.map((entry) => (
+        <SidebarItem
+          key={entry.id}
+          entry={entry}
+          active={entry.id === section}
+          compact={compact}
+          tokens={tokens}
+          onPress={() => setSection(entry.id)}
+        />
+      ))}
     </View>
   );
 
