@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 import {
+  CustomActionSchema,
   DEFAULT_SETTINGS,
   EnvironmentSchema,
   SettingsSchema,
@@ -136,6 +137,10 @@ export function readSettings(target: string): Settings {
         : {}),
       ...raw,
     };
+    // One malformed action must not reset every other setting: keep the valid ones.
+    merged.actions = Array.isArray(raw.actions)
+      ? raw.actions.filter((action) => CustomActionSchema.safeParse(action).success)
+      : [];
     // COMPAT: the mode used to be a boolean named shellModeDefault.
     if (typeof raw.shellModeDefault === "boolean" && raw.commandMode === undefined) {
       merged.commandMode = raw.shellModeDefault ? "bash" : "allowlist";

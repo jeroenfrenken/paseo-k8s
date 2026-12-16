@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
 import { launchAgent, listAgentTargets, type EnvironmentId } from "../shared/contracts";
 import { errorMessage, STATUS, type Tokens } from "./theme";
@@ -29,6 +29,7 @@ interface ProviderTarget {
   id: string;
   label: string;
   models: ModelTarget[];
+  autoModeId: string | null;
 }
 
 /**
@@ -59,6 +60,7 @@ export function LaunchAgentPanel({
   const [providers, setProviders] = useState<ProviderTarget[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [isolation, setIsolation] = useState<"worktree" | "directory">("worktree");
+  const [autoApprove, setAutoApprove] = useState(true);
   const [providerId, setProviderId] = useState<string | null>(null);
   const [modelId, setModelId] = useState<string | null>(null);
   const [instruction, setInstruction] = useState(defaultInstruction);
@@ -112,6 +114,7 @@ export function LaunchAgentPanel({
         resourceKey,
         projectId,
         isolation: effectiveIsolation,
+        modeId: autoApprove ? (provider?.autoModeId ?? null) : null,
         // The daemon takes provider and model as one `provider/model` string.
         provider: `${providerId}/${modelId}`,
         instruction,
@@ -229,6 +232,21 @@ export function LaunchAgentPanel({
           />
         </View>
       </View>
+
+      {provider?.autoModeId ? (
+        <Pressable
+          onPress={() => setAutoApprove((value) => !value)}
+          style={{ flexDirection: "row", gap: 8, alignItems: "center" }}
+        >
+          <Text style={{ color: autoApprove ? tokens.accent : tokens.muted, fontSize: 13 }}>
+            {autoApprove ? "☑" : "☐"}
+          </Text>
+          <Text style={{ color: tokens.muted, fontSize: 11, flex: 1 }}>
+            Approve routine tool use automatically ({provider.autoModeId}), so the investigation does not stall
+            waiting on prompts
+          </Text>
+        </Pressable>
+      ) : null}
 
       <View style={{ flexDirection: "row", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <Button

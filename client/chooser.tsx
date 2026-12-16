@@ -37,6 +37,10 @@ const GROUPS: { title: string; choices: ChoiceMeta[] }[] = [
     title: "Delivery",
     choices: [{ kind: "flux", blurb: "Deployed revision, Kustomizations, Helm releases and image updates" }],
   },
+  {
+    title: "Custom",
+    choices: [{ kind: "actions", blurb: "Your own one-click kubectl actions, defined in clusters.json" }],
+  },
 ];
 
 function Tile({

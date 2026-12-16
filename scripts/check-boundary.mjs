@@ -59,3 +59,58 @@ await check({
   external: SHARED_EXTERNAL,
   rules: [[/(^|\/)client\//, "client-only module reached the server bundle"]],
 });
+
+/**
+ * The host rejects duplicate client contributions when the app evaluates the
+ * bundle — not when the daemon loads it. That means `paseo plugin ls` can read
+ * `running` while the plugin is actually broken in the UI, so catch it here.
+ *
+ * Slash commands are keyed by name and everything else by id, in both cases
+ * ignoring `context` — two registrations of the same name for different
+ * contexts is a duplicate.
+ */
+import { readFile } from "node:fs/promises";
+
+const entry = await readFile("index.client.tsx", "utf8");
+
+const KINDS = [
+  { call: "addSlashCommand", key: "name" },
+  { call: "addSidebarItem", key: "id" },
+  { call: "addCommandCenterItem", key: "id" },
+  { call: "addWorkspacePanel", key: "id" },
+  { call: "addAttachmentSource", key: "id" },
+  { call: "addSettingsScreen", key: "id" },
+  { call: "addTheme", key: "id" },
+  { call: "addComposerPill", key: "id" },
+];
+
+const duplicates = [];
+for (const { call, key } of KINDS) {
+  const seen = new Map();
+  const pattern = new RegExp(`${call}\\s*\\(\\s*\\{([\\s\\S]{0,400}?)\\}\\s*\\)`, "g");
+  for (const match of entry.matchAll(pattern)) {
+    const found = new RegExp(`\\b${key}\\s*:\\s*["'\`]([^"'\`]+)["'\`]`).exec(match[1]);
+    if (!found) continue;
+    const value = found[1];
+    seen.set(value, (seen.get(value) ?? 0) + 1);
+  }
+  for (const [value, count] of seen) {
+    if (count > 1) duplicates.push(`${call}: ${key} "${value}" registered ${count} times`);
+  }
+}
+
+// addSurface takes its id positionally.
+const surfaces = new Map();
+for (const match of entry.matchAll(/addSurface\s*\(\s*["'`]?([A-Za-z0-9_-]+)["'`]?\s*,/g)) {
+  surfaces.set(match[1], (surfaces.get(match[1]) ?? 0) + 1);
+}
+for (const [value, count] of surfaces) {
+  if (count > 1) duplicates.push(`addSurface: id "${value}" registered ${count} times`);
+}
+
+if (duplicates.length > 0) {
+  console.error("duplicate client contributions (the app would refuse to load this plugin):");
+  for (const line of duplicates) console.error(`  - ${line}`);
+  process.exit(1);
+}
+console.log("no duplicate client contributions");

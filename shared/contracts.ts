@@ -40,6 +40,41 @@ export function slugifyEnvironmentId(label: string, taken: readonly string[] = [
   }
 }
 
+/**
+ * A user-defined one-click action, configured in clusters.json under
+ * `settings.actions`. It runs a kubectl command template against one resource
+ * picked from a dropdown, e.g. forcing a secret operator to resync:
+ *
+ *   {
+ *     "id": "resync-secret",
+ *     "label": "Resync 1Password secret",
+ *     "target": { "apiVersion": "onepassword.com/v1", "kind": "OnePasswordItem", "plural": "onepassworditems" },
+ *     "command": "kubectl annotate onepassworditem {name} -n {namespace} force-sync={timestamp} --overwrite"
+ *   }
+ *
+ * Placeholders: {name}, {namespace}, {timestamp} (unix seconds), {isoTime}.
+ * Commands always run in allowlist mode, never through a shell.
+ */
+export const CustomActionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  description: z.string().optional(),
+  target: z.object({
+    /** `v1` for core resources, otherwise `group/version`. */
+    apiVersion: z.string().min(1),
+    kind: z.string().min(1),
+    /** The resource's plural, as in its API path. */
+    plural: z.string().min(1),
+    /** Pin to one namespace; otherwise the panel's namespace filter applies. */
+    namespace: z.string().nullable().optional(),
+    labelSelector: z.string().optional(),
+  }),
+  command: z.string().min(1),
+  /** Cluster ids this action shows for; omitted means every cluster. */
+  environments: z.array(z.string()).optional(),
+});
+export type CustomAction = z.infer<typeof CustomActionSchema>;
+
 export const SettingsSchema = z.object({
   /** Optional checkout of the GitOps repo, for naming deployed revisions. */
   fluxRepoPath: z.string().nullable(),
@@ -53,6 +88,8 @@ export const SettingsSchema = z.object({
   commandMode: z.enum(["allowlist", "bash"]),
   /** Seconds before a command is killed. */
   commandTimeoutSeconds: z.number(),
+  /** User-defined one-click actions; see CustomActionSchema. */
+  actions: z.array(CustomActionSchema),
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
@@ -61,6 +98,7 @@ export const DEFAULT_SETTINGS: Settings = {
   commandAllowlist: ["kubectl", "helm", "kustomize"],
   commandMode: "allowlist",
   commandTimeoutSeconds: 60,
+  actions: [],
 };
 
 export const ConfigStateSchema = z.object({
@@ -265,6 +303,8 @@ export const AgentTargetsSchema = z.object({
           isDefault: z.boolean(),
         }),
       ),
+      /** Mode that avoids per-tool approval prompts, when the provider has one. */
+      autoModeId: z.string().nullable(),
     }),
   ),
   error: z.string().nullable(),
@@ -286,6 +326,8 @@ export const launchAgent = defineRpc({
     /** A fresh workspace is always created; this picks how it is isolated. */
     isolation: z.enum(["worktree", "directory"]),
     provider: z.string(),
+    /** Permission mode; null leaves the provider default. */
+    modeId: z.string().nullable(),
     instruction: z.string(),
   }),
   output: z.object({
@@ -497,4 +539,31 @@ export const getOverview = defineRpc({
     namespace: z.string().nullable(),
   }),
   output: OverviewSchema,
+});
+
+// ── Custom actions ──────────────────────────────────────────────────────
+
+export const ActionTargetSchema = z.object({ name: z.string(), namespace: z.string() });
+export type ActionTarget = z.infer<typeof ActionTargetSchema>;
+
+export const listActionTargets = defineRpc({
+  name: "k8s.actions.targets",
+  input: z.object({
+    environmentId: EnvironmentIdSchema,
+    actionId: z.string(),
+    /** The panel's namespace filter; ignored when the action pins one. */
+    namespace: z.string().nullable(),
+  }),
+  output: z.object({ targets: z.array(ActionTargetSchema), error: z.string().nullable() }),
+});
+
+export const runCustomAction = defineRpc({
+  name: "k8s.actions.run",
+  input: z.object({
+    environmentId: EnvironmentIdSchema,
+    actionId: z.string(),
+    name: z.string(),
+    namespace: z.string(),
+  }),
+  output: CommandResultSchema,
 });
